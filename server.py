@@ -3,6 +3,42 @@
 APSGJA Gold & Silver Rate Backend for Nabeel's Tax Calculator file.
 Port 8003 (8000 = Video Downloader, 8001 = voice backend, 8002 = gas/wasa).
 
+v5 (2026-11-27) — the file shows WHEN each price was updated and HOW LONG
+AGO the backend last rechecked. Nabeel: file kholne par foran latest data
+mile, aur samne dikhta rahe ke gold ki price kis time update hui (e.g.
+3:20 PM), Karachi ki kis time (e.g. 12:30 PM), aur data kitni der pehle
+recheck hua ("checked 3 min ago" / "5 min ago"). So the backend now
+tracks WHEN the gold value last CHANGED (gold_updated_at) — not just when
+it last scraped — and returns it as gold_updated ("3:20 PM"). /rates also
+already returns fetched_at (last scrape time), which the file uses for the
+"checked ... ago" part. Karachi's update time already comes from gold.pk's
+"As on" span, so it needs no change.
+
+v4 (2026-11-27) — 5-minute freshness, driven by UptimeRobot. Nabeel:
+"backend hr 5 mint mai data fetch krta rhy ku k uptime Robot 5 mint mai
+backend active rhkta hai". UptimeRobot already pings /health every 5 min,
+so /health now calls _refresh() (it used to return instantly without
+refreshing) and REFRESH_SECONDS is 5 min instead of 30. Result: the
+backend re-scrapes Dunya + gold.pk every 5 min even when the file is
+closed, and the file (which polls every 5 min while open, v56) always
+shows a rate at most ~5 min old. Traffic is still light: ~3 small
+requests per scrape, 12 scrapes an hour.
+
+v3 (2026-11-27) — adds the LIVE Karachi Sarafa board rate, so the file can
+auto-update BOTH rates as soon as the official rate changes (Nabeel:
+"jesy he karachi ka official rate update ho foran sy meri file mai be rate
+update ho jana chye r isi trah sy apgjsa ka be").
+* Karachi: gold.pk publishes the Karachi Saraf Jewellers Association board
+  in plain HTML — <p class='goldratehome'>Rs. 398000.00</p> (first one is
+  the 24K 1-tola rate) plus <span>As on Fri, Nov 27 2026, 16:23 PST</span>
+  for its update time. Verified 27 Nov 2026: gold.pk 398,000 at 16:23 PST
+  matches Investify's "Updated 4:23 PM" and sarafarate.com exactly.
+  The file polls /rates every 10 minutes while open, so a new board rate
+  shows up in the file within ~10 minutes of gold.pk updating.
+* APSGJA: unchanged from v2 (Dunya News daily article). The two scrapes
+  are independent — one failing never blocks the other; each keeps its
+  own stale flag and its own last good rate.
+
 v2 (2026-11-27) — fixes two bugs found when /rates went stale on
 23 Nov 2026 and stayed stale for 4 days:
 1. Discovery: the scraper only looked for the gold article on the Dunya
@@ -27,15 +63,20 @@ WHY A SERVER IS NEEDED
 -----------------------
 The file is for the common person in Pakistan, who follows the APSGJA
 (All Pakistan Sarafa Gems & Jewellers Association) rate. There is NO free
-public API for the APSGJA rate: the file by itself cannot fetch it, and the
-free proxies / RSS feeds do not carry it either. So this small server does
-what the file cannot: it reads today's APSGJA rate from Dunya News
-(their daily gold article, found on the homepage) and serves it as JSON.
-The file calls it when it opens; if the server is not running, the file
-shows its built-in snapshot instead.
+public API for the APSGJA rate, and none for the live Karachi board rate
+either: the file by itself cannot fetch them (gold.pk / sarafa.pk block
+cross-origin reads from a file:// page), and the free proxies / RSS feeds
+do not carry them. So this small server does what the file cannot: it
+reads today's APSGJA rate from Dunya News and the live Karachi board rate
+from gold.pk, and serves both as JSON. The file calls it when it opens
+and every 5 minutes while it stays open; if the server is not running,
+the file shows its built-in snapshot instead. UptimeRobot pings /health
+every 5 minutes, which also triggers a refresh, so the backend keeps
+fetching fresh rates even when the file is closed.
 
-HOW IT GETS THE RATE
---------------------
+HOW IT GETS THE RATES
+---------------------
+APSGJA:
 1. GET https://dunyanews.tv/ (homepage) and take the first link to a
    Business gold article, e.g. /index.php/en/Business/984133-gold-silver-
    prices-decline-in-local-and-international-markets
@@ -44,26 +85,36 @@ HOW IT GETS THE RATE
    silver = the "to Rs4,600" after "silver per tola declined by ..."
 3. Both values are range-checked (gold 200,000-600,000; silver 2,000-10,000).
    A bad value is rejected and the last good rate is served instead.
+Karachi board:
+1. GET https://gold.pk/ and take the first <p class='goldratehome'> —
+   "Rs. 398000.00" is the 24K rate per tola (the next one is 10 grams).
+2. Read its update time from the "As on Fri, Nov 27 2026, 16:23 PST" span
+   and report it as 12-hour time ("4:23 PM").
+3. Range-checked the same way (200,000-600,000).
 
 PRIVACY / SAFETY
 ----------------
-* No private data is involved at all: only the public APSGJA rate is
-  fetched, from Dunya News, and served to the file.
+* No private data is involved at all: only the public APSGJA and Karachi
+  board rates are fetched, from Dunya News and gold.pk, and served to the file.
 * The server only listens on 127.0.0.1 - nobody else on the network
   can reach it. The JSON is served with CORS open (*) so the file://
   page and the app's WebView can both read it.
-* The last good rate is kept in rates_cache.json next to this file, so
-  a restart keeps serving it until a fresh scrape succeeds.
+* The last good rates are kept in rates_cache.json next to this file, so
+  a restart keeps serving them until a fresh scrape succeeds.
 
 ENDPOINTS
 ---------
   GET  /health  -> {"ok": true}
-  GET  /rates   -> {"ok": true, "gold24": 376336, "silver": 4600,
-                    "date": "22 November 2026",
+  GET  /rates   -> {"ok": true, "gold24": 390136, "silver": 4906,
+                    "date": "27 November 2026",
                     "source": "Dunya News (APSGJA)", "stale": false,
-                    "fetched_at": "2026-11-22T19:30:00+05:00"}
+                    "fetched_at": "2026-11-27T16:58:10+05:00",
+                    "karachi": 398000, "karachi_updated": "4:23 PM",
+                    "karachi_stale": false,
+                    "karachi_source": "gold.pk (Karachi Saraf Jewellers Association)"}
                     On scrape failure with a cached rate: same shape with
-                    "stale": true. With no rate at all: {"ok": false, ...}
+                    "stale": true (and/or "karachi_stale": true). With no
+                    rate at all: {"ok": false, ...}
   GET  /        -> tiny status page
 """
 import json
@@ -87,9 +138,11 @@ UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
                     "Chrome/120 Mobile Safari/537.36"}
 HOME_URL = "https://dunyanews.tv/"
 BUSINESS_URL = "https://dunyanews.tv/index.php/en/Business/"
+GOLD_PK_URL = "https://gold.pk/"
 GOLD_MIN, GOLD_MAX = 200_000, 600_000
 SILVER_MIN, SILVER_MAX = 2_000, 10_000
-REFRESH_SECONDS = 30 * 60  # re-scrape at most every 30 minutes
+KARACHI_MIN, KARACHI_MAX = 200_000, 600_000
+REFRESH_SECONDS = 5 * 60  # re-scrape at most every 5 minutes
 
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"],
@@ -97,7 +150,10 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"],
 
 _lock = threading.Lock()
 _cache = {"gold24": None, "silver": None, "date": None,
-          "source": None, "fetched_at": None, "stale": True}
+          "source": None, "fetched_at": None, "stale": True,
+          "gold_updated_at": None,
+          "karachi": None, "karachi_updated": None,
+          "karachi_stale": True, "karachi_source": None}
 if CACHE_FILE.exists():
     try:
         _cache.update(json.loads(CACHE_FILE.read_text(encoding="utf-8")))
@@ -113,6 +169,16 @@ def _today_long():
 def _num(s):
     try:
         return int(s.replace(",", "").strip())
+    except Exception:
+        return None
+
+
+def _time12(iso):
+    """ISO timestamp -> 12-hour time string ("3:20 PM"), or None."""
+    try:
+        d = datetime.fromisoformat(iso)
+        h, m = d.hour, d.minute
+        return f"{h % 12 or 12}:{m:02d} {'PM' if h >= 12 else 'AM'}"
     except Exception:
         return None
 
@@ -190,6 +256,42 @@ def _scrape():
     return gold, silver, f"Dunya News (APSGJA): {art}"
 
 
+def _scrape_karachi():
+    """Karachi Sarafa board 24K rate per tola + its update time, from gold.pk.
+
+    Returns (rate, updated_12h) or raises. gold.pk shows the board in
+    plain HTML: <span>As on Fri, Nov 27 2026, 16:23 PST</span> and
+    <p class='goldratehome'>Rs. 398000.00</p> — the FIRST goldratehome
+    is the 24K 1-tola rate (the next one is 10 grams). Verified 27 Nov
+    2026: gold.pk 398,000 at 16:23 PST matches Investify's "Updated
+    4:23 PM" and sarafarate.com exactly.
+    """
+    page = requests.get(GOLD_PK_URL, headers=UA, timeout=20)
+    page.raise_for_status()
+    soup = BeautifulSoup(page.text, "html.parser")
+    rate = None
+    for p in soup.find_all("p", class_="goldratehome"):
+        m = re.search(r"Rs\.?\s*([\d,]+(?:\.\d+)?)", p.get_text(" "))
+        if not m:
+            continue
+        try:
+            v = int(float(m.group(1).replace(",", "")))
+        except Exception:
+            continue
+        if KARACHI_MIN <= v <= KARACHI_MAX:
+            rate = v
+            break
+    if rate is None:
+        raise RuntimeError("no Karachi rate on gold.pk")
+    updated = None
+    m = re.search(r"As on[^<]*?(\d{1,2}):(\d{2})", page.text)
+    if m:
+        h, mi = int(m.group(1)), m.group(2)
+        ap = "PM" if h >= 12 else "AM"
+        updated = f"{h % 12 or 12}:{mi} {ap}"
+    return rate, updated
+
+
 def _refresh(force=False):
     with _lock:
         last = _cache.get("fetched_at")
@@ -200,51 +302,84 @@ def _refresh(force=False):
                     return
             except Exception:
                 pass
+        # APSGJA (Dunya) and Karachi (gold.pk) are independent: one
+        # failing must never block the other, and each keeps its own
+        # stale flag and last good rate.
         try:
             gold, silver, source = _scrape()
         except Exception as e:
-            print(f"[rates] scrape failed: {e}")
+            print(f"[rates] APSGJA scrape failed: {e}")
             _cache["stale"] = True
-            return
-        now = datetime.now(PKT)
-        _cache.update({"gold24": gold, "silver": silver,
-                       "date": _today_long(), "source": source,
-                       "fetched_at": now.isoformat(), "stale": False})
+        else:
+            now = datetime.now(PKT)
+            old_gold = _cache.get("gold24")
+            if old_gold is None or gold != old_gold:
+                # The rate VALUE changed (a new announcement) — record when.
+                _cache["gold_updated_at"] = now.isoformat()
+            _cache.update({"gold24": gold, "silver": silver,
+                           "date": _today_long(), "source": source,
+                           "fetched_at": now.isoformat(), "stale": False})
+            print(f"[rates] APSGJA {gold} / {silver} ({_cache['date']})")
+        try:
+            kr, kr_upd = _scrape_karachi()
+        except Exception as e:
+            print(f"[rates] Karachi scrape failed: {e}")
+            _cache["karachi_stale"] = True
+        else:
+            _cache.update({"karachi": kr, "karachi_updated": kr_upd,
+                           "karachi_stale": False,
+                           "karachi_source": "gold.pk (Karachi Saraf "
+                           "Jewellers Association)"})
+            print(f"[rates] Karachi {kr} (updated {kr_upd})")
         try:
             CACHE_FILE.write_text(json.dumps(_cache, indent=2),
                                   encoding="utf-8")
         except Exception:
             pass
-        print(f"[rates] {gold} / {silver} ({_cache['date']})")
 
 
 @app.get("/health")
 def health():
+    # UptimeRobot pings this every 5 min; refresh here so the backend
+    # re-scrapes on that cadence even when the file is closed. A failed
+    # scrape never fails the health check — _refresh() catches it and the
+    # last good rate stays served.
+    _refresh()
     return {"ok": True}
 
 
 @app.get("/rates")
 def rates():
     _refresh()
-    if _cache.get("gold24") is None:
+    if _cache.get("gold24") is None and _cache.get("karachi") is None:
         return JSONResponse({"ok": False,
                              "error": "no rate available yet, scrape failed"},
                             status_code=502)
+    gold_upd_iso = _cache.get("gold_updated_at") or _cache.get("fetched_at")
     return {"ok": True, "gold24": _cache["gold24"],
             "silver": _cache["silver"], "date": _cache["date"],
             "source": _cache["source"], "stale": bool(_cache.get("stale")),
-            "fetched_at": _cache["fetched_at"]}
+            "fetched_at": _cache["fetched_at"],
+            "gold_updated": _time12(gold_upd_iso) if gold_upd_iso else None,
+            "karachi": _cache.get("karachi"),
+            "karachi_updated": _cache.get("karachi_updated"),
+            "karachi_stale": bool(_cache.get("karachi_stale", True)),
+            "karachi_source": _cache.get("karachi_source")}
 
 
 @app.get("/", response_class=HTMLResponse)
 def index():
     _refresh()
     c = _cache
-    body = (f"<h1>APSGJA Rates Backend</h1>"
-            f"<p>Gold 24K per tola: <b>{c.get('gold24') or '—'}</b><br>"
+    body = (f"<h1>APSGJA + Karachi Rates Backend</h1>"
+            f"<p>Gold 24K per tola (APSGJA): <b>{c.get('gold24') or '—'}</b><br>"
             f"Silver per tola: <b>{c.get('silver') or '—'}</b><br>"
             f"Date: {c.get('date') or '—'}"
             f"{' (stale — showing last good rate)' if c.get('stale') else ''}<br>"
             f"Source: {c.get('source') or '—'}</p>"
+            f"<p>Karachi board 24K per tola: <b>{c.get('karachi') or '—'}</b><br>"
+            f"Updated: {c.get('karachi_updated') or '—'}"
+            f"{' (stale — showing last good rate)' if c.get('karachi_stale') else ''}<br>"
+            f"Source: {c.get('karachi_source') or '—'}</p>"
             f"<p>JSON: <a href='/rates'>/rates</a> &nbsp; Health: <a href='/health'>/health</a></p>")
     return body
