@@ -3,6 +3,47 @@
 APSGJA Gold & Silver Rate Backend for Nabeel's Tax Calculator file.
 Port 8003 (8000 = Video Downloader, 8001 = voice backend, 8002 = gas/wasa).
 
+v7 (2026-11-28) — FOUR APSGJA sources, first-published-wins. Nabeel:
+"Dunya, ARY, UrduPoint aur Investify — ye 4 APSGJA ka same rate bataty
+hain, to in 4 mai sy jo pehly rate published kary ga uska rate pick kar
+k meri file mai aa jana chye." So the backend now polls all four and
+serves the earliest-published rate for TODAY:
+* Dunya News (dunyanews.tv) — daily gold article, as before.
+* ARY News (arynews.tv) — daily gold article from the homepage.
+* UrduPoint (urdupoint.com) — daily gold article from the business
+  listing. NOTE: UrduPoint's listing/search/sitemap pages are
+  Cloudflare-challenged (403) from servers, so its discovery is
+  best-effort — when it cannot be reached, the other three cover the
+  rate. Its article pages parse fine when found.
+* Investify (investify.pk) — the gold page's own `announced` object
+  (structured JSON in the page payload): perTola + day, no article
+  needed. Investify carries NO publication time for the rate, so it
+  ranks after the timed sources; it only wins when it is the only
+  source with today's rate. Its silver is a day behind (announced.silver
+  is yesterday's), so it never supplies today's silver.
+First-published-wins: each source reports the rate's DATE and (when the
+article carries one) its PUBLICATION TIME. For each metal separately,
+among the sources holding TODAY's rate, the earliest publication time
+wins; sources with no parseable time rank after the timed ones, in the
+fixed order Dunya, ARY, UrduPoint, Investify. The winner is stable
+within a day (publication times do not move), so the `source` URL the
+file sees does not flip-flop. All four quote the same APSGJA rate, so
+even if a timestamp is missing the VALUE served is the same — the
+ranking only decides which source is credited and how early the rate
+arrives.
+Also fixes the v6 Dunya miss (2026-11-28): Dunya DID publish the
+Saturday article 985348 ("Gold prices drop by Rs2,300 per tola",
+Rs387,836) but v6 kept serving Friday's 985216. v6 took the FIRST gold
+link off the homepage, which still pointed at the old article, and
+never looked further. v7 checks the Business section first (both URL
+styles, /index.php/en/Business/ and /en/Business/) and the homepage,
+collects ALL gold article links, and tries them newest-first (highest
+article ID) until one parses — so a stale homepage link can no longer
+hide the new article. The same newest-first rule applies to UrduPoint.
+The ARY live rates page (/gold-rates-today-in-pakistan) is DELIBERATELY
+NOT used: it shows ARY's own live market rate (Rs391,000 on 28 Nov),
+not the APSGJA announced rate. Only the dated daily article counts.
+
 v6 (2026-11-28) — the note shows the WEEKDAY when a rate is from a
 previous day ("Updated Friday 4:46 PM PKT"). Nabeel: the 4:46 PM gold rate
 is from yesterday (Friday), so just "4:46 PM" reads as today. Found live
@@ -77,24 +118,31 @@ public API for the APSGJA rate, and none for the live Karachi board rate
 either: the file by itself cannot fetch them (gold.pk / sarafa.pk block
 cross-origin reads from a file:// page), and the free proxies / RSS feeds
 do not carry them. So this small server does what the file cannot: it
-reads today's APSGJA rate from Dunya News and the live Karachi board rate
-from gold.pk, and serves both as JSON. The file calls it when it opens
-and every 5 minutes while it stays open; if the server is not running,
-the file shows its built-in snapshot instead. UptimeRobot pings /health
-every 5 minutes, which also triggers a refresh, so the backend keeps
-fetching fresh rates even when the file is closed.
+reads today's APSGJA rate from Dunya News (plus ARY, UrduPoint and
+Investify since v7) and the live Karachi board rate from gold.pk, and
+serves both as JSON. The file calls it when it opens and every 5 minutes
+while it stays open; if the server is not running, the file shows its
+built-in snapshot instead. UptimeRobot pings /health every 5 minutes,
+which also triggers a refresh, so the backend keeps fetching fresh rates
+even when the file is closed.
 
 HOW IT GETS THE RATES
 ---------------------
-APSGJA:
-1. GET https://dunyanews.tv/ (homepage) and take the first link to a
-   Business gold article, e.g. /index.php/en/Business/984133-gold-silver-
-   prices-decline-in-local-and-international-markets
-2. GET that article and read the two rates from its sentences:
-   gold  = the "to Rs376,336" after "24-karat gold per tola fell by ..."
-   silver = the "to Rs4,600" after "silver per tola declined by ..."
-3. Both values are range-checked (gold 200,000-600,000; silver 2,000-10,000).
-   A bad value is rejected and the last good rate is served instead.
+APSGJA (v7 — four sources, first-published-wins; see the v7 note above):
+1. Dunya: Business section (both URL styles) + homepage; newest gold
+   article first (highest article ID); parse gold/silver from its
+   sentences and its publication time from the article metadata.
+2. ARY: homepage gold article links (article-style slugs only, not the
+   live /gold-rates-today-in-pakistan page); first article dated today.
+3. UrduPoint: Business listing / homepage; newest gold article first
+   (highest article ID). Best-effort (Cloudflare may 403 the listings).
+4. Investify: the gold page's `announced` JSON object (perTola + day).
+   No publication time; ranks last; never supplies today's silver.
+Each source returns the rate's DATE; only a rate dated TODAY can win.
+Gold and silver are picked independently (they may come from different
+sources). Both values are range-checked (gold 200,000-600,000; silver
+2,000-10,000). A bad value is rejected and the last good rate is served
+instead.
 Karachi board:
 1. GET https://gold.pk/ and take the first <p class='goldratehome'> —
    "Rs. 398000.00" is the 24K rate per tola (the next one is 10 grams).
@@ -105,7 +153,8 @@ Karachi board:
 PRIVACY / SAFETY
 ----------------
 * No private data is involved at all: only the public APSGJA and Karachi
-  board rates are fetched, from Dunya News and gold.pk, and served to the file.
+  board rates are fetched, from Dunya News, ARY, UrduPoint, Investify
+  and gold.pk, and served to the file.
 * The server only listens on 127.0.0.1 - nobody else on the network
   can reach it. The JSON is served with CORS open (*) so the file://
   page and the app's WebView can both read it.
@@ -133,6 +182,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
 import requests
@@ -146,13 +196,22 @@ CACHE_FILE = HERE / "rates_cache.json"
 PKT = ZoneInfo("Asia/Karachi")
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
                     "Chrome/120 Mobile Safari/537.36"}
-HOME_URL = "https://dunyanews.tv/"
-BUSINESS_URL = "https://dunyanews.tv/index.php/en/Business/"
+DUNYA_HOME = "https://dunyanews.tv/"
+DUNYA_BUSINESS = "https://dunyanews.tv/index.php/en/Business/"
+DUNYA_BUSINESS2 = "https://dunyanews.tv/en/Business/"
+ARY_HOME = "https://arynews.tv/"
+URDU_HOME = "https://www.urdupoint.com/"
+URDU_BUSINESS = "https://www.urdupoint.com/en/business/"
+INVESTIFY_URL = "https://www.investify.pk/gold-rate-in-pakistan"
 GOLD_PK_URL = "https://gold.pk/"
 GOLD_MIN, GOLD_MAX = 200_000, 600_000
 SILVER_MIN, SILVER_MAX = 2_000, 10_000
 KARACHI_MIN, KARACHI_MAX = 200_000, 600_000
 REFRESH_SECONDS = 5 * 60  # re-scrape at most every 5 minutes
+_MONTHS = {"Jan": "January", "Feb": "February", "Mar": "March",
+           "Apr": "April", "May": "May", "Jun": "June", "Jul": "July",
+           "Aug": "August", "Sep": "September", "Oct": "October",
+           "Nov": "November", "Dec": "December"}
 
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"],
@@ -162,6 +221,8 @@ _lock = threading.Lock()
 _cache = {"gold24": None, "silver": None, "date": None,
           "source": None, "fetched_at": None, "stale": True,
           "gold_updated_at": None,
+          "silver_source": None, "silver_stale": True,
+          "gold_published_at": None, "silver_published_at": None,
           "karachi": None, "karachi_updated": None,
           "karachi_date": None,
           "karachi_stale": True, "karachi_source": None}
@@ -203,8 +264,79 @@ def _long_date(iso):
         return None
 
 
+def _parse_iso(s):
+    """An ISO-8601 timestamp string -> aware datetime, or None."""
+    if not s:
+        return None
+    try:
+        d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=PKT)
+        return d
+    except Exception:
+        return None
+
+
+def _long_from_ymd(ymd):
+    """'2026-11-28' -> '28 November 2026', or None."""
+    try:
+        y, m, d = (int(x) for x in ymd.split("-"))
+        months = ["", "January", "February", "March", "April", "May",
+                  "June", "July", "August", "September", "October",
+                  "November", "December"]
+        return f"{d} {months[m]} {y}"
+    except Exception:
+        return None
+
+
+def _published_at(html):
+    """Publication time of a news article page -> aware datetime or None.
+
+    Tries, in order: the article:published_time meta tag, JSON-LD
+    datePublished, then a visible '28 Nov 26, 14:13:49' style stamp
+    (assumed PKT — these are Pakistani news sites).
+    """
+    m = re.search(
+        r'<meta[^>]+property=["\']article:published_time["\'][^>]+'
+        r'content=["\']([^"\']+)["\']', html, re.I)
+    if not m:
+        m = re.search(
+            r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+'
+            r'property=["\']article:published_time["\']', html, re.I)
+    if m:
+        d = _parse_iso(m.group(1))
+        if d:
+            return d
+    m = re.search(r'"datePublished"\s*:\s*"([^"]+)"', html)
+    if m:
+        d = _parse_iso(m.group(1))
+        if d:
+            return d
+    # Visible '28 Nov 26, 14:13:49' style stamp. Dunya prints a "UTC"
+    # label next to it, but the time is actually local (PKT): on
+    # 28 Nov 2026 the article was already listed "3 hours ago" at
+    # 5:40 PM PKT, which only fits 14:13 PKT, not 14:13 UTC (7:13 PM).
+    # So the label is ignored and the time is read as PKT.
+    m = re.search(r'(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|'
+                  r'Nov|Dec)\s+(\d{2,4}),?\s+(\d{1,2}):(\d{2})'
+                  r'(?::(\d{2}))?', html)
+    if m:
+        try:
+            y = int(m.group(3))
+            if y < 100:
+                y += 2000
+            mon = list(_MONTHS).index(m.group(2)) + 1
+            d = datetime(y, mon, int(m.group(1)), int(m.group(4)),
+                         int(m.group(5)), int(m.group(6) or 0),
+                         tzinfo=PKT)
+            return d
+        except Exception:
+            pass
+    return None
+
+
 def _rates_from_text(text):
-    """Gold/silver per tola out of a Dunya gold article's plain text.
+    """Gold/silver per tola out of a news gold article's plain text.
 
     Sentence-based: a rate counts only when it sits in a sentence that
     names the metal AND says per tola, and the number follows a rate
@@ -240,40 +372,273 @@ def _rates_from_text(text):
     return gold, silver
 
 
-def _find_gold_article(soup):
-    """First /Business/ link whose URL mentions gold, or None."""
+def _article_result(gold, silver, pub, source, priority):
+    """One source's scrape -> result dict, or None if it has no rate."""
+    if gold is None and silver is None:
+        return None
+    date_long = None
+    if pub is not None:
+        date_long = _long_date(pub.astimezone(PKT).isoformat())
+    return {"gold": gold, "silver": silver, "rate_date": date_long,
+            "pub_epoch": pub.timestamp() if pub is not None else None,
+            "pub_iso": pub.isoformat() if pub is not None else None,
+            "source": source, "priority": priority}
+
+
+def _gold_links(soup, base):
+    """All (article_id, url) pairs whose link mentions gold.
+
+    Article ID = the leading number in the slug (Dunya 985348, UrduPoint
+    2299943). Links without a number get id 0 and sort last.
+    """
+    out = []
     for a in soup.find_all("a", href=True):
         href = a["href"]
-        if "/Business/" in href and "gold" in href.lower():
-            return href if href.startswith("http") else \
-                "https://dunyanews.tv" + href
+        if "gold" not in href.lower():
+            continue
+        url = urljoin(base, href)
+        m = re.search(r"/(\d{5,})[^/]*$", url)
+        if not m:
+            m = re.search(r"-(\d{5,})\.html", url)
+        out.append((int(m.group(1)) if m else 0, url))
+    return out
+
+
+def _fetch(url):
+    page = requests.get(url, headers=UA, timeout=20)
+    page.raise_for_status()
+    return page.text
+
+
+def _scrape_dunya():
+    """Newest Dunya gold article (highest article ID across the Business
+    section — both URL styles — and the homepage), parsed for rates.
+
+    v7 fix: v6 took the FIRST gold link off the homepage, which on
+    28 Nov 2026 still pointed at Friday's article 985216 while the new
+    Saturday article 985348 sat on the Business section. Newest-first
+    (highest ID) across all listings, trying up to 3 articles until one
+    parses, means a stale homepage link can no longer hide the new one.
+    Returns a result dict or None.
+    """
+    candidates = []
+    seen = set()
+    for listing in (DUNYA_BUSINESS, DUNYA_BUSINESS2, DUNYA_HOME):
+        try:
+            html = _fetch(listing)
+        except Exception as e:
+            print(f"[rates] Dunya listing {listing} failed: {e}")
+            continue
+        for aid, url in _gold_links(
+                BeautifulSoup(html, "html.parser"), "https://dunyanews.tv"):
+            if url not in seen:
+                seen.add(url)
+                candidates.append((aid, url))
+    candidates.sort(key=lambda c: -c[0])
+    for _, art in candidates[:3]:
+        try:
+            html = _fetch(art)
+        except Exception as e:
+            print(f"[rates] Dunya article {art} fetch failed: {e}")
+            continue
+        text = BeautifulSoup(html, "html.parser").get_text(" ")
+        gold, silver = _rates_from_text(text)
+        pub = _published_at(html)
+        res = _article_result(gold, silver, pub,
+                              f"Dunya News (APSGJA): {art}", 0)
+        if res is not None and res["rate_date"]:
+            return res
+        print(f"[rates] Dunya article {art} parsed gold={gold} "
+              f"silver={silver} date={res['rate_date'] if res else None} "
+              f"— skipping")
     return None
 
 
-def _scrape():
-    """Returns (gold24, silver, source) or raises."""
-    art = None
-    for listing in (HOME_URL, BUSINESS_URL):
-        try:
-            page = requests.get(listing, headers=UA, timeout=20)
-            page.raise_for_status()
-        except Exception:
+def _scrape_ary():
+    """ARY's daily gold article from the homepage.
+
+    Article-style slugs only — the standing /gold-rates-today-in-pakistan
+    page is ARY's own live market rate (Rs391,000 on 28 Nov), NOT the
+    APSGJA announced rate, so it is deliberately never used. Tries up to
+    3 candidate articles in page order; the first dated today wins.
+    """
+    try:
+        html = _fetch(ARY_HOME)
+    except Exception as e:
+        print(f"[rates] ARY homepage failed: {e}")
+        return None
+    cands = []
+    seen = set()
+    for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
+        href = a["href"]
+        if "gold" not in href.lower():
             continue
-        art = _find_gold_article(
-            BeautifulSoup(page.text, "html.parser"))
-        if art:
-            break
-    if not art:
-        raise RuntimeError("no gold article link on Dunya homepage "
-                           "or Business page")
-    page = requests.get(art, headers=UA, timeout=20)
-    page.raise_for_status()
-    text = BeautifulSoup(page.text, "html.parser").get_text(" ")
-    gold, silver = _rates_from_text(text)
-    if gold is None or silver is None:
-        raise RuntimeError(f"could not parse rates from {art} "
-                           f"(gold={gold}, silver={silver})")
-    return gold, silver, f"Dunya News (APSGJA): {art}"
+        if "gold-rates-today" in href.lower():
+            continue
+        url = urljoin("https://arynews.tv/", href)
+        if url not in seen:
+            seen.add(url)
+            cands.append(url)
+    for art in cands[:3]:
+        try:
+            html = _fetch(art)
+        except Exception as e:
+            print(f"[rates] ARY article {art} fetch failed: {e}")
+            continue
+        text = BeautifulSoup(html, "html.parser").get_text(" ")
+        gold, silver = _rates_from_text(text)
+        pub = _published_at(html)
+        res = _article_result(gold, silver, pub,
+                              f"ARY News (APSGJA): {art}", 1)
+        if res is not None and res["rate_date"] == _today_long():
+            return res
+        print(f"[rates] ARY article {art} parsed gold={gold} "
+              f"silver={silver} date={res['rate_date'] if res else None} "
+              f"— skipping")
+    return None
+
+
+def _scrape_urdupoint():
+    """UrduPoint's daily gold article (newest first, highest article ID).
+
+    Best-effort: UrduPoint's listing pages are Cloudflare-challenged
+    (403) from servers, so discovery may fail on a given refresh — the
+    other three sources cover the rate then. When a listing loads, the
+    article itself parses like the others.
+    """
+    candidates = []
+    seen = set()
+    for listing in (URDU_BUSINESS, URDU_HOME):
+        try:
+            html = _fetch(listing)
+        except Exception as e:
+            print(f"[rates] UrduPoint listing {listing} failed: {e}")
+            continue
+        for aid, url in _gold_links(
+                BeautifulSoup(html, "html.parser"),
+                "https://www.urdupoint.com"):
+            if url not in seen:
+                seen.add(url)
+                candidates.append((aid, url))
+    candidates.sort(key=lambda c: -c[0])
+    for _, art in candidates[:3]:
+        try:
+            html = _fetch(art)
+        except Exception as e:
+            print(f"[rates] UrduPoint article {art} fetch failed: {e}")
+            continue
+        text = BeautifulSoup(html, "html.parser").get_text(" ")
+        gold, silver = _rates_from_text(text)
+        pub = _published_at(html)
+        res = _article_result(gold, silver, pub,
+                              f"UrduPoint (APSGJA): {art}", 2)
+        if res is not None and res["rate_date"] == _today_long():
+            return res
+        print(f"[rates] UrduPoint article {art} parsed gold={gold} "
+              f"silver={silver} date={res['rate_date'] if res else None} "
+              f"— skipping")
+    return None
+
+
+def _extract_investify_payload(html):
+    """The Next.js RSC payload object holding `announced` + `recent`.
+
+    The payload sits in the page as an escaped JSON string; find
+    `generatedAt`, walk back to its opening brace, unescape, and
+    brace-match respecting strings. Returns the dict or None.
+    """
+    i = html.find("generatedAt")
+    if i < 0:
+        return None
+    start = html.rfind("{", 0, i)
+    if start < 0:
+        return None
+    seg = html[start:start + 400000]
+    un = seg.replace('\\"', '"').replace("\\n", " ")
+    depth = 0
+    instr = False
+    esc = False
+    end = None
+    for k, ch in enumerate(un):
+        if instr:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                instr = False
+        else:
+            if ch == '"':
+                instr = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    end = k + 1
+                    break
+    if end is None:
+        return None
+    try:
+        return json.loads(un[:end])
+    except Exception:
+        return None
+
+
+def _scrape_investify():
+    """Investify's own `announced` object: today's APSGJA rate, no
+    article needed. No publication time exists for the rate, so it ranks
+    after the timed sources (it only wins when it is the only source
+    holding today's rate). Its silver is a day behind — announced.silver
+    is yesterday's — so it never supplies today's silver.
+    """
+    try:
+        html = _fetch(INVESTIFY_URL)
+    except Exception as e:
+        print(f"[rates] Investify page failed: {e}")
+        return None
+    payload = _extract_investify_payload(html)
+    if not payload:
+        print("[rates] Investify payload not found")
+        return None
+    ann = payload.get("announced") or {}
+    if ann.get("series") != "apgjsa":
+        return None
+    day = ann.get("day")
+    date_long = _long_from_ymd(day) if day else None
+    gold = ann.get("perTola")
+    if not isinstance(gold, int) or not (GOLD_MIN <= gold <= GOLD_MAX):
+        return None
+    silver = None
+    sil = ann.get("silver") or {}
+    if sil.get("day") == day:
+        s = sil.get("perTola")
+        if isinstance(s, int) and SILVER_MIN <= s <= SILVER_MAX:
+            silver = s
+    return {"gold": gold, "silver": silver, "rate_date": date_long,
+            "pub_epoch": None, "pub_iso": None,
+            "source": f"Investify (APSGJA): {INVESTIFY_URL}",
+            "priority": 3}
+
+
+def _pick(results, key):
+    """First-published-wins for one metal among today's rates.
+
+    Among the sources holding a rate dated TODAY, the earliest
+    publication time wins; sources with no parseable time rank after
+    the timed ones, in the fixed order Dunya, ARY, UrduPoint,
+    Investify. Returns the winning result dict or None.
+    """
+    today = _today_long()
+    cands = [r for r in results
+             if r.get(key) is not None and r.get("rate_date") == today]
+    if not cands:
+        return None
+    cands.sort(key=lambda r: (r["pub_epoch"] is None,
+                              r["pub_epoch"] if r["pub_epoch"] is not None
+                              else 0,
+                              r["priority"]))
+    return cands[0]
 
 
 def _scrape_karachi():
@@ -314,11 +679,7 @@ def _scrape_karachi():
         updated = f"{h % 12 or 12}:{mi} {ap}"
     dm = re.search(r"As on[^<]*?([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})", page.text)
     if dm:
-        months = {"Jan": "January", "Feb": "February", "Mar": "March",
-                  "Apr": "April", "May": "May", "Jun": "June",
-                  "Jul": "July", "Aug": "August", "Sep": "September",
-                  "Oct": "October", "Nov": "November", "Dec": "December"}
-        mon = months.get(dm.group(1))
+        mon = _MONTHS.get(dm.group(1))
         if mon:
             date_long = f"{int(dm.group(2))} {mon} {dm.group(3)}"
     return rate, updated, date_long
@@ -334,24 +695,53 @@ def _refresh(force=False):
                     return
             except Exception:
                 pass
-        # APSGJA (Dunya) and Karachi (gold.pk) are independent: one
-        # failing must never block the other, and each keeps its own
-        # stale flag and last good rate.
-        try:
-            gold, silver, source = _scrape()
-        except Exception as e:
-            print(f"[rates] APSGJA scrape failed: {e}")
-            _cache["stale"] = True
-        else:
-            now = datetime.now(PKT)
+        # APSGJA (four sources, first-published-wins) and Karachi
+        # (gold.pk) are independent: one failing must never block the
+        # other, and each keeps its own stale flag and last good rate.
+        results = []
+        for fn in (_scrape_dunya, _scrape_ary, _scrape_urdupoint,
+                   _scrape_investify):
+            try:
+                r = fn()
+            except Exception as e:
+                print(f"[rates] {fn.__name__} raised: {e}")
+                r = None
+            if r is not None:
+                results.append(r)
+                print(f"[rates] {fn.__name__}: gold={r['gold']} "
+                      f"silver={r['silver']} date={r['rate_date']} "
+                      f"pub={r['pub_iso']}")
+        now = datetime.now(PKT)
+        gold_win = _pick(results, "gold")
+        if gold_win is not None:
+            gold = gold_win["gold"]
             old_gold = _cache.get("gold24")
             if old_gold is None or gold != old_gold:
                 # The rate VALUE changed (a new announcement) — record when.
                 _cache["gold_updated_at"] = now.isoformat()
-            _cache.update({"gold24": gold, "silver": silver,
-                           "date": _today_long(), "source": source,
-                           "fetched_at": now.isoformat(), "stale": False})
-            print(f"[rates] APSGJA {gold} / {silver} ({_cache['date']})")
+            _cache.update({"gold24": gold,
+                           "date": _today_long(),
+                           "source": gold_win["source"],
+                           "fetched_at": now.isoformat(), "stale": False,
+                           "gold_published_at": gold_win["pub_iso"]})
+            print(f"[rates] APSGJA gold {gold} via "
+                  f"{gold_win['source']}")
+        else:
+            _cache["stale"] = True
+            print("[rates] APSGJA gold: no source has today's rate")
+        silver_win = _pick(results, "silver")
+        if silver_win is not None:
+            _cache.update({"silver": silver_win["silver"],
+                           "silver_source": silver_win["source"],
+                           "silver_stale": False,
+                           "silver_published_at":
+                               silver_win["pub_iso"]})
+            print(f"[rates] APSGJA silver {silver_win['silver']} via "
+                  f"{silver_win['source']}")
+        else:
+            _cache["silver_stale"] = True
+            print("[rates] APSGJA silver: no source has today's rate")
+        _cache["fetched_at"] = now.isoformat()
         try:
             kr, kr_upd, kr_date = _scrape_karachi()
         except Exception as e:
@@ -403,6 +793,10 @@ def rates():
             "fetched_at": _cache["fetched_at"],
             "gold_updated": _time12(gold_upd_iso) if gold_upd_iso else None,
             "gold_updated_date": gold_upd_date,
+            "gold_published_at": _cache.get("gold_published_at"),
+            "silver_source": _cache.get("silver_source"),
+            "silver_stale": bool(_cache.get("silver_stale", True)),
+            "silver_published_at": _cache.get("silver_published_at"),
             "karachi": _cache.get("karachi"),
             "karachi_updated": _cache.get("karachi_updated"),
             "karachi_date": _cache.get("karachi_date"),
@@ -419,7 +813,8 @@ def index():
             f"Silver per tola: <b>{c.get('silver') or '—'}</b><br>"
             f"Date: {c.get('date') or '—'}"
             f"{' (stale — showing last good rate)' if c.get('stale') else ''}<br>"
-            f"Source: {c.get('source') or '—'}</p>"
+            f"Source: {c.get('source') or '—'}<br>"
+            f"Silver source: {c.get('silver_source') or '—'}</p>"
             f"<p>Karachi board 24K per tola: <b>{c.get('karachi') or '—'}</b><br>"
             f"Updated: {c.get('karachi_updated') or '—'}"
             f"{' (stale — showing last good rate)' if c.get('karachi_stale') else ''}<br>"

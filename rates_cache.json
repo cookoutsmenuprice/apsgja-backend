@@ -1,14 +1,1 @@
-{
-  "gold24": 390136,
-  "silver": 4906,
-  "date": "28 November 2026",
-  "source": "Dunya News (APSGJA): https://dunyanews.tv/index.php/en/Business/985216-gold-prices-surge-by-rs11500-per-tola-silver-also-gets-costlier",
-  "fetched_at": "2026-11-28T08:18:00+05:00",
-  "stale": false,
-  "gold_updated_at": "2026-11-27T16:46:44+05:00",
-  "karachi": 395500,
-  "karachi_updated": "7:33 PM",
-  "karachi_date": "27 November 2026",
-  "karachi_stale": false,
-  "karachi_source": "gold.pk (Karachi Saraf Jewellers Association)"
-}
+{"date":"28 November 2026","fetched_at":"2026-11-28T17:50:00+05:00","gold24":387836,"gold_published_at":"2026-11-28T14:13:49+05:00","gold_updated_at":"2026-11-28T14:13:49+05:00","karachi":397700,"karachi_date":"28 November 2026","karachi_source":"gold.pk (Karachi Saraf Jewellers Association)","karachi_stale":false,"karachi_updated":"5:04 PM","silver":4851,"silver_published_at":"2026-11-28T14:39:05+05:00","silver_source":"ARY News (APSGJA): https://arynews.tv/gold-silver-prices-decline-in-pakistan-amid-fall-in-international-market","silver_stale":false,"source":"Dunya News (APSGJA): https://dunyanews.tv/index.php/en/Business/985348-gold-prices-drop-by-rs2300-per-tola","stale":false}
