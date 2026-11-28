@@ -3,6 +3,16 @@
 APSGJA Gold & Silver Rate Backend for Nabeel's Tax Calculator file.
 Port 8003 (8000 = Video Downloader, 8001 = voice backend, 8002 = gas/wasa).
 
+v6 (2026-11-28) — the note shows the WEEKDAY when a rate is from a
+previous day ("Updated Friday 4:46 PM PKT"). Nabeel: the 4:46 PM gold rate
+is from yesterday (Friday), so just "4:46 PM" reads as today. Found live
+28 Nov: the backend's `date` is the SCRAPE date (today) even when the rate
+is still Friday's announcement, so it cannot be used for the weekday. v6
+returns gold_updated_date (the date of gold_updated_at, i.e. when the gold
+VALUE last changed) and karachi_date (parsed from gold.pk's "As on" span),
+so the file can prepend the weekday whenever the rate is not from today.
+No change to the 5-min scrape cadence or /health.
+
 v5 (2026-11-27) — the file shows WHEN each price was updated and HOW LONG
 AGO the backend last rechecked. Nabeel: file kholne par foran latest data
 mile, aur samne dikhta rahe ke gold ki price kis time update hui (e.g.
@@ -153,6 +163,7 @@ _cache = {"gold24": None, "silver": None, "date": None,
           "source": None, "fetched_at": None, "stale": True,
           "gold_updated_at": None,
           "karachi": None, "karachi_updated": None,
+          "karachi_date": None,
           "karachi_stale": True, "karachi_source": None}
 if CACHE_FILE.exists():
     try:
@@ -179,6 +190,15 @@ def _time12(iso):
         d = datetime.fromisoformat(iso)
         h, m = d.hour, d.minute
         return f"{h % 12 or 12}:{m:02d} {'PM' if h >= 12 else 'AM'}"
+    except Exception:
+        return None
+
+
+def _long_date(iso):
+    """ISO timestamp -> long date string ("27 November 2026"), or None."""
+    try:
+        d = datetime.fromisoformat(iso)
+        return f"{d.day} {d.strftime('%B')} {d.year}"
     except Exception:
         return None
 
@@ -259,12 +279,14 @@ def _scrape():
 def _scrape_karachi():
     """Karachi Sarafa board 24K rate per tola + its update time, from gold.pk.
 
-    Returns (rate, updated_12h) or raises. gold.pk shows the board in
-    plain HTML: <span>As on Fri, Nov 27 2026, 16:23 PST</span> and
-    <p class='goldratehome'>Rs. 398000.00</p> — the FIRST goldratehome
+    Returns (rate, updated_12h, date_long) or raises. gold.pk shows the
+    board in plain HTML: <span>As on Fri, Nov 27 2026, 16:23 PST</span>
+    and <p class='goldratehome'>Rs. 398000.00</p> — the FIRST goldratehome
     is the 24K 1-tola rate (the next one is 10 grams). Verified 27 Nov
     2026: gold.pk 398,000 at 16:23 PST matches Investify's "Updated
-    4:23 PM" and sarafarate.com exactly.
+    4:23 PM" and sarafarate.com exactly. v6 also parses the date out of
+    the "As on" span ("Nov 27 2026" -> "27 November 2026") so the file
+    can show the weekday when the board rate is from a previous day.
     """
     page = requests.get(GOLD_PK_URL, headers=UA, timeout=20)
     page.raise_for_status()
@@ -284,12 +306,22 @@ def _scrape_karachi():
     if rate is None:
         raise RuntimeError("no Karachi rate on gold.pk")
     updated = None
+    date_long = None
     m = re.search(r"As on[^<]*?(\d{1,2}):(\d{2})", page.text)
     if m:
         h, mi = int(m.group(1)), m.group(2)
         ap = "PM" if h >= 12 else "AM"
         updated = f"{h % 12 or 12}:{mi} {ap}"
-    return rate, updated
+    dm = re.search(r"As on[^<]*?([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})", page.text)
+    if dm:
+        months = {"Jan": "January", "Feb": "February", "Mar": "March",
+                  "Apr": "April", "May": "May", "Jun": "June",
+                  "Jul": "July", "Aug": "August", "Sep": "September",
+                  "Oct": "October", "Nov": "November", "Dec": "December"}
+        mon = months.get(dm.group(1))
+        if mon:
+            date_long = f"{int(dm.group(2))} {mon} {dm.group(3)}"
+    return rate, updated, date_long
 
 
 def _refresh(force=False):
@@ -321,16 +353,19 @@ def _refresh(force=False):
                            "fetched_at": now.isoformat(), "stale": False})
             print(f"[rates] APSGJA {gold} / {silver} ({_cache['date']})")
         try:
-            kr, kr_upd = _scrape_karachi()
+            kr, kr_upd, kr_date = _scrape_karachi()
         except Exception as e:
             print(f"[rates] Karachi scrape failed: {e}")
             _cache["karachi_stale"] = True
         else:
-            _cache.update({"karachi": kr, "karachi_updated": kr_upd,
-                           "karachi_stale": False,
-                           "karachi_source": "gold.pk (Karachi Saraf "
-                           "Jewellers Association)"})
-            print(f"[rates] Karachi {kr} (updated {kr_upd})")
+            upd = {"karachi": kr, "karachi_updated": kr_upd,
+                   "karachi_stale": False,
+                   "karachi_source": "gold.pk (Karachi Saraf "
+                   "Jewellers Association)"}
+            if kr_date:
+                upd["karachi_date"] = kr_date
+            _cache.update(upd)
+            print(f"[rates] Karachi {kr} (updated {kr_upd} {kr_date or ''})".strip())
         try:
             CACHE_FILE.write_text(json.dumps(_cache, indent=2),
                                   encoding="utf-8")
@@ -356,13 +391,21 @@ def rates():
                              "error": "no rate available yet, scrape failed"},
                             status_code=502)
     gold_upd_iso = _cache.get("gold_updated_at") or _cache.get("fetched_at")
+    gold_upd_date = None
+    if gold_upd_iso:
+        try:
+            gold_upd_date = _long_date(gold_upd_iso)
+        except Exception:
+            gold_upd_date = None
     return {"ok": True, "gold24": _cache["gold24"],
             "silver": _cache["silver"], "date": _cache["date"],
             "source": _cache["source"], "stale": bool(_cache.get("stale")),
             "fetched_at": _cache["fetched_at"],
             "gold_updated": _time12(gold_upd_iso) if gold_upd_iso else None,
+            "gold_updated_date": gold_upd_date,
             "karachi": _cache.get("karachi"),
             "karachi_updated": _cache.get("karachi_updated"),
+            "karachi_date": _cache.get("karachi_date"),
             "karachi_stale": bool(_cache.get("karachi_stale", True)),
             "karachi_source": _cache.get("karachi_source")}
 

@@ -1,13 +1,14 @@
 {
   "gold24": 390136,
   "silver": 4906,
-  "date": "27 November 2026",
+  "date": "28 November 2026",
   "source": "Dunya News (APSGJA): https://dunyanews.tv/index.php/en/Business/985216-gold-prices-surge-by-rs11500-per-tola-silver-also-gets-costlier",
-  "fetched_at": "2026-11-27T17:54:34.709827+05:00",
+  "fetched_at": "2026-11-28T08:18:00+05:00",
   "stale": false,
   "gold_updated_at": "2026-11-27T16:46:44+05:00",
-  "karachi": 398900,
-  "karachi_updated": "5:45 PM",
+  "karachi": 395500,
+  "karachi_updated": "7:33 PM",
+  "karachi_date": "27 November 2026",
   "karachi_stale": false,
   "karachi_source": "gold.pk (Karachi Saraf Jewellers Association)"
 }
