@@ -3,6 +3,8 @@
 APSGJA Gold & Silver Rate Backend for Nabeel's Tax Calculator file.
 Port 8003 (8000 = Video Downloader, 8001 = voice backend, 8002 = gas/wasa).
 
+v8 (2026-12-01) — DAILY HISTORY. Nabeel: "jis din mai file open na kro us din ka rate he ni lagy ga" — the file only opened on some days, and _cache holds one day only, so a rate the backend saw on a day the file never opened was lost. Now the backend keeps every day it has seen (_history, seeded from history_seed.json, saved to history.json) and merges it with Investify's `recent` table (last 30 days, with Karachi High/Low + dollar + spot) in _merged_history(); the backend's own record wins on a conflict (e.g. silver 28 Nov: ARY 4851, Investify 4850). GET /history returns the merged list, and /rates now carries the same list as `history`, so the file backfills any missed day under its own date the next time it opens. The backend already re-scrapes every 5 min via the /health UptimeRobot ping, so no day is missed while it is up.
+
 v7 (2026-11-28) — FOUR APSGJA sources, first-published-wins. Nabeel:
 "Dunya, ARY, UrduPoint aur Investify — ye 4 APSGJA ka same rate bataty
 hain, to in 4 mai sy jo pehly rate published kary ga uska rate pick kar
@@ -193,6 +195,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 HERE = Path(__file__).resolve().parent
 CACHE_FILE = HERE / "rates_cache.json"
+HISTORY_FILE = HERE / "history.json"
+HISTORY_SEED_FILE = HERE / "history_seed.json"
 PKT = ZoneInfo("Asia/Karachi")
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
                     "Chrome/120 Mobile Safari/537.36"}
@@ -231,6 +235,20 @@ if CACHE_FILE.exists():
         _cache.update(json.loads(CACHE_FILE.read_text(encoding="utf-8")))
     except Exception:
         pass
+
+# v8: daily history — keyed by the announcement date ("30 November 2026").
+# history.json (recorded days) wins over history_seed.json (the known-good
+# Nov 12-30 values, also used when history.json is wiped by a redeploy).
+_history = {}
+for _hf in (HISTORY_FILE, HISTORY_SEED_FILE):
+    try:
+        if _hf.exists():
+            _history.update(json.loads(_hf.read_text(encoding="utf-8")))
+            break
+    except Exception:
+        pass
+# Investify `recent` rows, stashed by _scrape_investify during a refresh.
+_recent_cache = {"ts": 0, "rows": []}
 
 
 def _today_long():
@@ -601,6 +619,12 @@ def _scrape_investify():
     if not payload:
         print("[rates] Investify payload not found")
         return None
+    # v8: keep the `recent` table for the history merge (see _investify_recent).
+    try:
+        _recent_cache["ts"] = time.time()
+        _recent_cache["rows"] = payload.get("recent") or []
+    except Exception:
+        pass
     ann = payload.get("announced") or {}
     if ann.get("series") != "apgjsa":
         return None
@@ -685,6 +709,141 @@ def _scrape_karachi():
     return rate, updated, date_long
 
 
+def _record_history(gold_win, silver_win):
+    """Record today's scraped rates into _history (and history.json).
+
+    Only the ANNOUNCEMENT date is recorded, never the scrape date: a
+    30 Nov rate served on 1 Dec belongs to 30 Nov. Called at the end of
+    _refresh(), when _cache holds the fresh Karachi scrape. A day is
+    recorded once its gold rate is known; silver/Karachi are overlaid
+    only when this refresh actually produced them (a failed Karachi
+    scrape must never record yesterday's board rate under today).
+    """
+    try:
+        if not gold_win or not gold_win.get("rate_date"):
+            return
+        day = gold_win["rate_date"]
+        rec = dict(_history.get(day) or {})
+        if gold_win.get("gold") is not None:
+            rec["gold24"] = gold_win["gold"]
+        if silver_win and silver_win.get("silver") is not None:
+            rec["silver"] = silver_win["silver"]
+        if not _cache.get("karachi_stale"):
+            kr = _cache.get("karachi")
+            if kr is not None:
+                rec["karachi"] = kr
+            if _cache.get("karachi_date"):
+                rec["karachi_date"] = _cache["karachi_date"]
+        rec["date"] = day
+        if rec != _history.get(day):
+            _history[day] = rec
+            try:
+                HISTORY_FILE.write_text(
+                    json.dumps(_history, indent=2, sort_keys=True),
+                    encoding="utf-8")
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def _investify_recent():
+    """Investify's `recent` table (last 30 days) as history entries.
+
+    Each row: {date, gold24, silver, karachi, karachi_high, karachi_low,
+    usd, world}. `world` is the international price in rupees:
+    round(xau * usd * 11.6638/31.1035) = round(xau * usd * 0.375) — the
+    same formula the file's PRICE_CHART uses (verified: 27 Nov
+    3653.31 * 276.25 * 0.375 = 378,460). A null dollar carries the last
+    known one (28 Nov: no usd, so 276.25 from 27 Nov -> world 378,117,
+    matching the file). Rows with no rate at all (e.g. today before the
+    announcement) are skipped. Sundays never appear in the table.
+    Returns [] on failure — history must never break /rates.
+    """
+    rows = None
+    try:
+        if time.time() - _recent_cache.get("ts", 0) < REFRESH_SECONDS:
+            rows = _recent_cache.get("rows") or []
+    except Exception:
+        rows = None
+    if rows is None:
+        try:
+            html = _fetch(INVESTIFY_URL)
+            payload = _extract_investify_payload(html)
+            rows = (payload or {}).get("recent") or []
+            _recent_cache["ts"] = time.time()
+            _recent_cache["rows"] = rows
+        except Exception as e:
+            print(f"[rates] Investify recent failed: {e}")
+            return []
+    out = []
+    last_usd = None
+    for r in reversed(rows):  # oldest first, so the dollar carries forward
+        try:
+            day = _long_from_ymd(r.get("day") or "")
+            if not day:
+                continue
+            ks = r.get("ksja") or {}
+            usd = r.get("usdPkr")
+            if isinstance(usd, (int, float)):
+                last_usd = usd
+            xau = r.get("xau")
+            world = None
+            if isinstance(xau, (int, float)) and last_usd:
+                world = round(xau * last_usd * 0.375)
+            e = {"date": day,
+                 "gold24": r.get("apgjsa"),
+                 "silver": r.get("silver"),
+                 "karachi": ks.get("close"),
+                 "karachi_high": ks.get("high"),
+                 "karachi_low": ks.get("low"),
+                 "usd": last_usd,
+                 "world": world}
+            if (e["gold24"] is None and e["silver"] is None
+                    and e["karachi"] is None):
+                continue
+            out.append(e)
+        except Exception:
+            continue
+    out.reverse()  # newest first
+    return out
+
+
+def _merged_history():
+    """Merged daily history, newest first, at most 30 days.
+
+    Investify's `recent` table is the base (it has Karachi High/Low,
+    dollar and spot); the backend's own record (_history, from its own
+    scrapes + the seed) overlays gold/silver/Karachi for the same date
+    and wins on a conflict. A Karachi value is overlaid only when its
+    board date matches the entry date.
+    """
+    merged = {}
+    for e in _investify_recent():
+        merged[e["date"]] = dict(e)
+    for day, rec in _history.items():
+        e = merged.get(day) or {"date": day, "gold24": None, "silver": None,
+                                "karachi": None, "karachi_high": None,
+                                "karachi_low": None, "usd": None,
+                                "world": None}
+        for k in ("gold24", "silver"):
+            if rec.get(k) is not None:
+                e[k] = rec[k]
+        if rec.get("karachi") is not None and rec.get("karachi_date") in (None, day):
+            e["karachi"] = rec["karachi"]
+        merged[day] = e
+    out = [e for e in merged.values()
+           if e.get("gold24") is not None or e.get("silver") is not None
+           or e.get("karachi") is not None]
+    def _key(e):
+        try:
+            return datetime.strptime(e["date"], "%d %B %Y")
+        except Exception:
+            return datetime.min
+    out.sort(key=_key, reverse=True)
+    return out[:30]
+
+
 def _refresh(force=False):
     with _lock:
         last = _cache.get("fetched_at")
@@ -756,6 +915,7 @@ def _refresh(force=False):
                 upd["karachi_date"] = kr_date
             _cache.update(upd)
             print(f"[rates] Karachi {kr} (updated {kr_upd} {kr_date or ''})".strip())
+        _record_history(gold_win, silver_win)  # v8: keep the day for /history
         try:
             CACHE_FILE.write_text(json.dumps(_cache, indent=2),
                                   encoding="utf-8")
@@ -801,7 +961,17 @@ def rates():
             "karachi_updated": _cache.get("karachi_updated"),
             "karachi_date": _cache.get("karachi_date"),
             "karachi_stale": bool(_cache.get("karachi_stale", True)),
-            "karachi_source": _cache.get("karachi_source")}
+            "karachi_source": _cache.get("karachi_source"),
+            "history": _merged_history()}
+
+
+@app.get("/history")
+def history():
+    # v8: the last 30 days the backend has seen (Investify `recent` merged
+    # with the backend's own record). The file backfills any missed day
+    # from this on its next open.
+    _refresh()
+    return {"ok": True, "history": _merged_history()}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -819,5 +989,5 @@ def index():
             f"Updated: {c.get('karachi_updated') or '—'}"
             f"{' (stale — showing last good rate)' if c.get('karachi_stale') else ''}<br>"
             f"Source: {c.get('karachi_source') or '—'}</p>"
-            f"<p>JSON: <a href='/rates'>/rates</a> &nbsp; Health: <a href='/health'>/health</a></p>")
+            f"<p>JSON: <a href='/rates'>/rates</a> &nbsp; History: <a href='/history'>/history</a> &nbsp; Health: <a href='/health'>/health</a></p>")
     return body
