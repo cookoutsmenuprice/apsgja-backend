@@ -5,7 +5,7 @@ Port 8003 (8000 = Video Downloader, 8001 = voice backend, 8002 = gas/wasa).
 
 v8 (2026-12-01) — DAILY HISTORY. Nabeel: "jis din mai file open na kro us din ka rate he ni lagy ga" — the file only opened on some days, and _cache holds one day only, so a rate the backend saw on a day the file never opened was lost. Now the backend keeps every day it has seen (_history, seeded from history_seed.json, saved to history.json) and merges it with Investify's `recent` table (last 30 days, with Karachi High/Low + dollar + spot) in _merged_history(); the backend's own record wins on a conflict (e.g. silver 28 Nov: ARY 4851, Investify 4850). GET /history returns the merged list, and /rates now carries the same list as `history`, so the file backfills any missed day under its own date the next time it opens. The backend already re-scrapes every 5 min via the /health UptimeRobot ping, so no day is missed while it is up.
 
-v9 (2026-12-03) — FUEL. The Tax Calculator's new Petrol & Diesel tool
+v10 (2026-12-03) — FUEL history: full 117-row Investify history (1 Dec 2025 – 3 Dec 2026) + cap 30 -> 200
 must look like Investify's "Petrol Price in Pakistan Today" page and
 update live every day. The file cannot fetch Investify or OGRA itself
 (neither site sends Access-Control-Allow-Origin, verified 2026-12-03),
@@ -305,11 +305,16 @@ if FUEL_CACHE_FILE.exists():
         pass
 # v9: fuel history — keyed by the effective date ("3 December 2026").
 _fuel_history = {}
-for _ff in (FUEL_HISTORY_FILE, FUEL_HISTORY_SEED_FILE):
+for _ff in (FUEL_HISTORY_SEED_FILE, FUEL_HISTORY_FILE):
     try:
         if _ff.exists():
-            _fuel_history.update(json.loads(_ff.read_text(encoding="utf-8")))
-            break
+            _data = json.loads(_ff.read_text(encoding="utf-8"))
+            if isinstance(_data, dict):
+                _fuel_history.update(_data)
+            elif isinstance(_data, list):
+                for _r in _data:
+                    if isinstance(_r, dict) and _r.get("date"):
+                        _fuel_history[_r["date"]] = _r
     except Exception:
         pass
 
@@ -1104,7 +1109,7 @@ def _record_fuel_history(rows):
 
 
 def _merged_fuel_history():
-    """Fuel history, newest first, at most 30 days.
+    """Fuel history, newest first, at most 200 days (v10: the full Investify history).
 
     Scraped table is the base; the backend's own record (seed + days
     it saw itself) overlays and wins on a conflict.
@@ -1121,11 +1126,12 @@ def _merged_fuel_history():
 
     def _key(e):
         try:
-            return datetime.strptime(e["date"], "%d %B %Y")
+            # v10: a date may carry Investify's "*" marker ("18 April 2026*")
+            return datetime.strptime(str(e["date"]).replace("*", ""), "%d %B %Y")
         except Exception:
             return datetime.min
     out.sort(key=_key, reverse=True)
-    return out[:30]
+    return out[:200]
 
 
 def _refresh(force=False):

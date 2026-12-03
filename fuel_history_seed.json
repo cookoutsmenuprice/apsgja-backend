@@ -1,128 +1,821 @@
 {
-  "31 October 2026": {
-    "date": "31 October 2026",
-    "petrol": 377.91,
-    "pc": null,
-    "diesel": 402.96,
-    "dc": null
-  },
-  "3 November 2026": {
-    "date": "3 November 2026",
-    "petrol": 374.51,
-    "pc": null,
-    "diesel": null,
-    "dc": null
-  },
-  "12 November 2026": {
-    "date": "12 November 2026",
-    "petrol": 335.0,
-    "pc": null,
-    "diesel": null,
-    "dc": null
-  },
-  "13 November 2026": {
-    "date": "13 November 2026",
-    "petrol": 332.0,
-    "pc": -3.0,
-    "diesel": 360.0,
-    "dc": -4.0
-  },
-  "14 November 2026": {
-    "date": "14 November 2026",
-    "petrol": 330.0,
-    "pc": -2.0,
-    "diesel": 360.0,
-    "dc": 0.0
-  },
-  "17 November 2026": {
-    "date": "17 November 2026",
-    "petrol": 328.0,
-    "pc": -2.0,
-    "diesel": 358.0,
-    "dc": -2.0
-  },
-  "18 November 2026": {
-    "date": "18 November 2026",
-    "petrol": 325.0,
-    "pc": -3.0,
-    "diesel": 358.0,
-    "dc": 0.0
-  },
-  "19 November 2026": {
-    "date": "19 November 2026",
-    "petrol": 322.0,
-    "pc": -3.0,
-    "diesel": 355.0,
-    "dc": -3.0
-  },
-  "20 November 2026": {
-    "date": "20 November 2026",
-    "petrol": 323.0,
-    "pc": 1.0,
-    "diesel": 355.0,
-    "dc": 0.0
-  },
-  "21 November 2026": {
-    "date": "21 November 2026",
-    "petrol": 322.0,
-    "pc": -1.0,
-    "diesel": 357.0,
-    "dc": 2.0
-  },
-  "24 November 2026": {
-    "date": "24 November 2026",
-    "petrol": 319.0,
-    "pc": -3.0,
-    "diesel": 357.0,
-    "dc": 0.0
-  },
-  "25 November 2026": {
-    "date": "25 November 2026",
-    "petrol": 318.0,
-    "pc": -1.0,
-    "diesel": 353.0,
-    "dc": -4.0
-  },
-  "26 November 2026": {
-    "date": "26 November 2026",
-    "petrol": 314.0,
-    "pc": -4.0,
-    "diesel": 348.0,
-    "dc": -5.0
-  },
-  "27 November 2026": {
-    "date": "27 November 2026",
-    "petrol": 313.0,
-    "pc": -1.0,
-    "diesel": 346.0,
-    "dc": -2.0
-  },
-  "28 November 2026": {
-    "date": "28 November 2026",
-    "petrol": 312.0,
-    "pc": -1.0,
-    "diesel": 346.0,
-    "dc": 0.0
-  },
-  "1 December 2026": {
-    "date": "1 December 2026",
-    "petrol": 310.0,
-    "pc": -2.0,
-    "diesel": 341.0,
-    "dc": -5.0
-  },
-  "2 December 2026": {
-    "date": "2 December 2026",
-    "petrol": 310.0,
-    "pc": 0.0,
-    "diesel": 340.0,
-    "dc": -1.0
-  },
-  "3 December 2026": {
-    "date": "3 December 2026",
-    "petrol": 312.0,
-    "pc": 2.0,
-    "diesel": 340.0,
-    "dc": 0.0
-  }
+ "1 August 2026": {
+  "date": "1 August 2026",
+  "dc": -0.66,
+  "diesel": 392.38,
+  "pc": -0.12,
+  "petrol": 336.03
+ },
+ "1 December 2025": {
+  "date": "1 December 2025",
+  "dc": null,
+  "diesel": 279.65,
+  "pc": null,
+  "petrol": 263.45
+ },
+ "1 December 2026": {
+  "date": "1 December 2026",
+  "dc": -5.0,
+  "diesel": 341.0,
+  "pc": -2.0,
+  "petrol": 310.0
+ },
+ "1 February 2026": {
+  "date": "1 February 2026",
+  "dc": 11.3,
+  "diesel": 268.38,
+  "pc": 0.0,
+  "petrol": 253.17
+ },
+ "1 January 2026": {
+  "date": "1 January 2026",
+  "dc": -8.57,
+  "diesel": 257.08,
+  "pc": -10.28,
+  "petrol": 253.17
+ },
+ "1 March 2026": {
+  "date": "1 March 2026",
+  "dc": 5.16,
+  "diesel": 280.86,
+  "pc": 8.0,
+  "petrol": 266.17
+ },
+ "1 May 2026": {
+  "date": "1 May 2026",
+  "dc": 19.39,
+  "diesel": 399.58,
+  "pc": 6.51,
+  "petrol": 399.86
+ },
+ "1 October 2026": {
+  "date": "1 October 2026",
+  "dc": -1.89,
+  "diesel": 400.35,
+  "pc": -0.14,
+  "petrol": 387.4
+ },
+ "1 September 2026": {
+  "date": "1 September 2026",
+  "dc": -1.03,
+  "diesel": 370.41,
+  "pc": 0.77,
+  "petrol": 342.79
+ },
+ "10 October 2026": {
+  "date": "10 October 2026",
+  "dc": 0.52,
+  "diesel": 396.24,
+  "pc": -0.66,
+  "petrol": 398.3
+ },
+ "10 September 2026": {
+  "date": "10 September 2026",
+  "dc": 6.72,
+  "diesel": 392.67,
+  "pc": 3.4,
+  "petrol": 367.75
+ },
+ "11 April 2026": {
+  "date": "11 April 2026",
+  "dc": -134.81,
+  "diesel": 385.54,
+  "pc": -11.83,
+  "petrol": 366.58
+ },
+ "11 July 2026": {
+  "date": "11 July 2026",
+  "dc": 13.8,
+  "diesel": 323.3,
+  "pc": 13.18,
+  "petrol": 310.71
+ },
+ "11 November 2026": {
+  "date": "11 November 2026",
+  "dc": -7.0,
+  "diesel": 371.0,
+  "pc": -8.0,
+  "petrol": 338.0
+ },
+ "11 September 2026": {
+  "date": "11 September 2026",
+  "dc": 5.37,
+  "diesel": 398.04,
+  "pc": 3.05,
+  "petrol": 370.8
+ },
+ "12 August 2026": {
+  "date": "12 August 2026",
+  "dc": 1.39,
+  "diesel": 382.25,
+  "pc": -1.7,
+  "petrol": 325.92
+ },
+ "12 November 2026": {
+  "date": "12 November 2026",
+  "dc": -7.0,
+  "diesel": 364.0,
+  "pc": -3.0,
+  "petrol": 335.0
+ },
+ "12 September 2026": {
+  "date": "12 September 2026",
+  "dc": 5.28,
+  "diesel": 403.32,
+  "pc": 5.02,
+  "petrol": 375.82
+ },
+ "13 August 2026": {
+  "date": "13 August 2026",
+  "dc": 0.54,
+  "diesel": 382.79,
+  "pc": -0.94,
+  "petrol": 324.98
+ },
+ "13 June 2026": {
+  "date": "13 June 2026",
+  "dc": -2.0,
+  "diesel": 378.78,
+  "pc": -4.0,
+  "petrol": 373.78
+ },
+ "13 November 2026": {
+  "date": "13 November 2026",
+  "dc": -4.0,
+  "diesel": 360.0,
+  "pc": -3.0,
+  "petrol": 332.0
+ },
+ "13 October 2026": {
+  "date": "13 October 2026",
+  "dc": 0.61,
+  "diesel": 396.85,
+  "pc": -2.93,
+  "petrol": 395.37
+ },
+ "14 August 2026": {
+  "date": "14 August 2026",
+  "dc": 1.16,
+  "diesel": 383.95,
+  "pc": 0.45,
+  "petrol": 325.43
+ },
+ "14 November 2026": {
+  "date": "14 November 2026",
+  "dc": 0.0,
+  "diesel": 360.0,
+  "pc": -2.0,
+  "petrol": 330.0
+ },
+ "14 October 2026": {
+  "date": "14 October 2026",
+  "dc": -0.03,
+  "diesel": 396.82,
+  "pc": -2.71,
+  "petrol": 392.66
+ },
+ "15 October 2026": {
+  "date": "15 October 2026",
+  "dc": -0.17,
+  "diesel": 396.65,
+  "pc": 1.2,
+  "petrol": 393.86
+ },
+ "15 September 2026": {
+  "date": "15 September 2026",
+  "dc": 6.1,
+  "diesel": 409.42,
+  "pc": 4.42,
+  "petrol": 380.24
+ },
+ "16 December 2025": {
+  "date": "16 December 2025",
+  "dc": -14.0,
+  "diesel": 265.65,
+  "pc": 0.0,
+  "petrol": 263.45
+ },
+ "16 February 2026": {
+  "date": "16 February 2026",
+  "dc": 7.32,
+  "diesel": 275.7,
+  "pc": 5.0,
+  "petrol": 258.17
+ },
+ "16 May 2026": {
+  "date": "16 May 2026",
+  "dc": -5.0,
+  "diesel": 409.58,
+  "pc": -5.0,
+  "petrol": 409.78
+ },
+ "16 October 2026": {
+  "date": "16 October 2026",
+  "dc": 0.31,
+  "diesel": 396.96,
+  "pc": -3.63,
+  "petrol": 390.23
+ },
+ "16 September 2026": {
+  "date": "16 September 2026",
+  "dc": 6.41,
+  "diesel": 415.83,
+  "pc": 4.1,
+  "petrol": 384.34
+ },
+ "17 November 2026": {
+  "date": "17 November 2026",
+  "dc": -2.0,
+  "diesel": 358.0,
+  "pc": -2.0,
+  "petrol": 328.0
+ },
+ "17 October 2026": {
+  "date": "17 October 2026",
+  "dc": 0.0,
+  "diesel": 396.96,
+  "pc": -3.93,
+  "petrol": 386.3
+ },
+ "17 September 2026": {
+  "date": "17 September 2026",
+  "dc": 5.62,
+  "diesel": 421.45,
+  "pc": 6.88,
+  "petrol": 391.22
+ },
+ "18 April 2026*": {
+  "date": "18 April 2026*",
+  "dc": -32.12,
+  "diesel": 353.42,
+  "pc": 0.0,
+  "petrol": 366.58
+ },
+ "18 August 2026": {
+  "date": "18 August 2026",
+  "dc": 6.47,
+  "diesel": 390.42,
+  "pc": 5.77,
+  "petrol": 331.2
+ },
+ "18 July 2026": {
+  "date": "18 July 2026",
+  "dc": 31.05,
+  "diesel": 354.35,
+  "pc": 5.44,
+  "petrol": 316.15
+ },
+ "18 November 2026": {
+  "date": "18 November 2026",
+  "dc": 0.0,
+  "diesel": 358.0,
+  "pc": -3.0,
+  "petrol": 325.0
+ },
+ "18 September 2026": {
+  "date": "18 September 2026",
+  "dc": 3.47,
+  "diesel": 424.92,
+  "pc": -0.43,
+  "petrol": 390.79
+ },
+ "19 August 2026": {
+  "date": "19 August 2026",
+  "dc": 5.27,
+  "diesel": 395.69,
+  "pc": 3.34,
+  "petrol": 334.54
+ },
+ "19 November 2026": {
+  "date": "19 November 2026",
+  "dc": -3.0,
+  "diesel": 355.0,
+  "pc": -3.0,
+  "petrol": 322.0
+ },
+ "19 September 2026": {
+  "date": "19 September 2026",
+  "dc": -0.88,
+  "diesel": 424.04,
+  "pc": -1.65,
+  "petrol": 389.14
+ },
+ "2 December 2026": {
+  "date": "2 December 2026",
+  "dc": -1.0,
+  "diesel": 340.0,
+  "pc": 0.0,
+  "petrol": 310.0
+ },
+ "2 October 2026": {
+  "date": "2 October 2026",
+  "dc": -1.01,
+  "diesel": 399.34,
+  "pc": 3.26,
+  "petrol": 390.66
+ },
+ "2 September 2026": {
+  "date": "2 September 2026",
+  "dc": 0.51,
+  "diesel": 370.92,
+  "pc": 1.08,
+  "petrol": 343.87
+ },
+ "20 August 2026": {
+  "date": "20 August 2026",
+  "dc": -32.63,
+  "diesel": 363.06,
+  "pc": 2.97,
+  "petrol": 337.51
+ },
+ "20 June 2026": {
+  "date": "20 June 2026",
+  "dc": -67.31,
+  "diesel": 311.47,
+  "pc": -74.28,
+  "petrol": 299.5
+ },
+ "20 November 2026": {
+  "date": "20 November 2026",
+  "dc": 0.0,
+  "diesel": 355.0,
+  "pc": 1.0,
+  "petrol": 323.0
+ },
+ "20 October 2026": {
+  "date": "20 October 2026",
+  "dc": -7.69,
+  "diesel": 389.27,
+  "pc": -5.16,
+  "petrol": 381.14
+ },
+ "21 August 2026": {
+  "date": "21 August 2026",
+  "dc": 1.64,
+  "diesel": 364.7,
+  "pc": 0.27,
+  "petrol": 337.78
+ },
+ "21 July 2026": {
+  "date": "21 July 2026",
+  "dc": 5.71,
+  "diesel": 360.06,
+  "pc": -0.35,
+  "petrol": 315.8
+ },
+ "21 November 2026": {
+  "date": "21 November 2026",
+  "dc": 2.0,
+  "diesel": 357.0,
+  "pc": -1.0,
+  "petrol": 322.0
+ },
+ "21 October 2026": {
+  "date": "21 October 2026",
+  "dc": 0.53,
+  "diesel": 389.8,
+  "pc": 0.88,
+  "petrol": 382.02
+ },
+ "22 August 2026": {
+  "date": "22 August 2026",
+  "dc": 3.59,
+  "diesel": 368.29,
+  "pc": 3.81,
+  "petrol": 341.59
+ },
+ "22 July 2026": {
+  "date": "22 July 2026",
+  "dc": 7.15,
+  "diesel": 367.21,
+  "pc": 4.93,
+  "petrol": 320.73
+ },
+ "22 October 2026": {
+  "date": "22 October 2026",
+  "dc": 0.31,
+  "diesel": 390.11,
+  "pc": -2.71,
+  "petrol": 379.31
+ },
+ "22 September 2026": {
+  "date": "22 September 2026",
+  "dc": -1.96,
+  "diesel": 422.08,
+  "pc": 4.61,
+  "petrol": 393.75
+ },
+ "23 July 2026": {
+  "date": "23 July 2026",
+  "dc": 7.83,
+  "diesel": 375.04,
+  "pc": 6.39,
+  "petrol": 327.12
+ },
+ "23 May 2026": {
+  "date": "23 May 2026",
+  "dc": -6.8,
+  "diesel": 402.78,
+  "pc": -6.0,
+  "petrol": 403.78
+ },
+ "23 October 2026": {
+  "date": "23 October 2026",
+  "dc": 1.64,
+  "diesel": 391.75,
+  "pc": -1.6,
+  "petrol": 377.71
+ },
+ "23 September 2026": {
+  "date": "23 September 2026",
+  "dc": -3.12,
+  "diesel": 418.96,
+  "pc": -1.7,
+  "petrol": 392.05
+ },
+ "24 July 2026": {
+  "date": "24 July 2026",
+  "dc": 3.62,
+  "diesel": 378.66,
+  "pc": 4.4,
+  "petrol": 331.52
+ },
+ "24 November 2026": {
+  "date": "24 November 2026",
+  "dc": 0.0,
+  "diesel": 357.0,
+  "pc": -3.0,
+  "petrol": 319.0
+ },
+ "24 October 2026": {
+  "date": "24 October 2026",
+  "dc": 1.91,
+  "diesel": 393.66,
+  "pc": 0.0,
+  "petrol": 377.71
+ },
+ "24 September 2026": {
+  "date": "24 September 2026",
+  "dc": -4.21,
+  "diesel": 414.75,
+  "pc": -1.93,
+  "petrol": 390.12
+ },
+ "25 April 2026": {
+  "date": "25 April 2026",
+  "dc": 26.77,
+  "diesel": 380.19,
+  "pc": 26.77,
+  "petrol": 393.35
+ },
+ "25 August 2026": {
+  "date": "25 August 2026",
+  "dc": 2.4,
+  "diesel": 370.69,
+  "pc": 0.39,
+  "petrol": 341.98
+ },
+ "25 July 2026": {
+  "date": "25 July 2026",
+  "dc": 4.8,
+  "diesel": 383.46,
+  "pc": 3.66,
+  "petrol": 335.18
+ },
+ "25 November 2026": {
+  "date": "25 November 2026",
+  "dc": -4.0,
+  "diesel": 353.0,
+  "pc": -1.0,
+  "petrol": 318.0
+ },
+ "25 September 2026": {
+  "date": "25 September 2026",
+  "dc": -2.63,
+  "diesel": 412.12,
+  "pc": -0.84,
+  "petrol": 389.28
+ },
+ "26 August 2026": {
+  "date": "26 August 2026",
+  "dc": 1.11,
+  "diesel": 371.8,
+  "pc": 1.12,
+  "petrol": 343.1
+ },
+ "26 November 2026": {
+  "date": "26 November 2026",
+  "dc": -5.0,
+  "diesel": 348.0,
+  "pc": -4.0,
+  "petrol": 314.0
+ },
+ "26 September 2026": {
+  "date": "26 September 2026",
+  "dc": -3.59,
+  "diesel": 408.53,
+  "pc": 2.02,
+  "petrol": 391.3
+ },
+ "27 November 2026": {
+  "date": "27 November 2026",
+  "dc": -2.0,
+  "diesel": 346.0,
+  "pc": -1.0,
+  "petrol": 313.0
+ },
+ "27 October 2026": {
+  "date": "27 October 2026",
+  "dc": 2.16,
+  "diesel": 395.82,
+  "pc": 1.54,
+  "petrol": 379.25
+ },
+ "28 August 2026": {
+  "date": "28 August 2026",
+  "dc": -0.19,
+  "diesel": 371.61,
+  "pc": -0.5,
+  "petrol": 342.6
+ },
+ "28 July 2026": {
+  "date": "28 July 2026",
+  "dc": 3.37,
+  "diesel": 386.83,
+  "pc": -1.0,
+  "petrol": 334.18
+ },
+ "28 November 2026": {
+  "date": "28 November 2026",
+  "dc": 0.0,
+  "diesel": 346.0,
+  "pc": -1.0,
+  "petrol": 312.0
+ },
+ "28 October 2026": {
+  "date": "28 October 2026",
+  "dc": 2.25,
+  "diesel": 398.07,
+  "pc": -3.19,
+  "petrol": 376.06
+ },
+ "29 August 2026": {
+  "date": "29 August 2026",
+  "dc": -0.17,
+  "diesel": 371.44,
+  "pc": -0.58,
+  "petrol": 342.02
+ },
+ "29 July 2026": {
+  "date": "29 July 2026",
+  "dc": 1.55,
+  "diesel": 388.38,
+  "pc": 1.63,
+  "petrol": 335.81
+ },
+ "29 October 2026": {
+  "date": "29 October 2026",
+  "dc": 1.75,
+  "diesel": 399.82,
+  "pc": 1.85,
+  "petrol": 377.91
+ },
+ "29 September 2026": {
+  "date": "29 September 2026",
+  "dc": -3.56,
+  "diesel": 404.97,
+  "pc": -2.27,
+  "petrol": 389.03
+ },
+ "3 April 2026": {
+  "date": "3 April 2026",
+  "dc": 184.49,
+  "diesel": 520.35,
+  "pc": 137.24,
+  "petrol": 458.41
+ },
+ "3 December 2026": {
+  "date": "3 December 2026",
+  "dc": 0.0,
+  "diesel": 340.0,
+  "pc": 2.0,
+  "petrol": 312.0
+ },
+ "3 November 2026": {
+  "date": "3 November 2026",
+  "dc": -7.76,
+  "diesel": 395.2,
+  "pc": -3.4,
+  "petrol": 374.51
+ },
+ "3 October 2026": {
+  "date": "3 October 2026",
+  "dc": 0.3,
+  "diesel": 399.64,
+  "pc": 2.1,
+  "petrol": 392.76
+ },
+ "3 September 2026": {
+  "date": "3 September 2026",
+  "dc": 1.11,
+  "diesel": 372.03,
+  "pc": 2.29,
+  "petrol": 346.16
+ },
+ "30 July 2026": {
+  "date": "30 July 2026",
+  "dc": 2.24,
+  "diesel": 390.62,
+  "pc": -0.75,
+  "petrol": 335.06
+ },
+ "30 May 2026": {
+  "date": "30 May 2026",
+  "dc": -22.0,
+  "diesel": 380.78,
+  "pc": -22.0,
+  "petrol": 381.78
+ },
+ "30 October 2026": {
+  "date": "30 October 2026",
+  "dc": 0.85,
+  "diesel": 400.67,
+  "pc": 0.0,
+  "petrol": 377.91
+ },
+ "30 September 2026": {
+  "date": "30 September 2026",
+  "dc": -2.73,
+  "diesel": 402.24,
+  "pc": -1.49,
+  "petrol": 387.54
+ },
+ "31 July 2026": {
+  "date": "31 July 2026",
+  "dc": 2.42,
+  "diesel": 393.04,
+  "pc": 1.09,
+  "petrol": 336.15
+ },
+ "31 October 2026": {
+  "date": "31 October 2026",
+  "dc": 2.29,
+  "diesel": 402.96,
+  "pc": 0.0,
+  "petrol": 377.91
+ },
+ "4 April 2026": {
+  "date": "4 April 2026",
+  "dc": 0.0,
+  "diesel": 520.35,
+  "pc": -80.0,
+  "petrol": 378.41
+ },
+ "4 August 2026": {
+  "date": "4 August 2026",
+  "dc": -2.45,
+  "diesel": 389.93,
+  "pc": -4.08,
+  "petrol": 331.95
+ },
+ "4 July 2026": {
+  "date": "4 July 2026",
+  "dc": -1.97,
+  "diesel": 309.5,
+  "pc": -1.97,
+  "petrol": 297.53
+ },
+ "4 November 2026": {
+  "date": "4 November 2026",
+  "dc": -3.68,
+  "diesel": 391.52,
+  "pc": -5.45,
+  "petrol": 369.06
+ },
+ "4 September 2026": {
+  "date": "4 September 2026",
+  "dc": 2.28,
+  "diesel": 374.31,
+  "pc": 2.84,
+  "petrol": 349.0
+ },
+ "5 August 2026": {
+  "date": "5 August 2026",
+  "dc": -4.07,
+  "diesel": 385.86,
+  "pc": -3.39,
+  "petrol": 328.56
+ },
+ "5 November 2026": {
+  "date": "5 November 2026",
+  "dc": -3.71,
+  "diesel": 387.81,
+  "pc": -7.06,
+  "petrol": 362.0
+ },
+ "5 September 2026": {
+  "date": "5 September 2026",
+  "dc": 3.74,
+  "diesel": 378.05,
+  "pc": -3.13,
+  "petrol": 345.87
+ },
+ "6 August 2026": {
+  "date": "6 August 2026",
+  "dc": -2.0,
+  "diesel": 383.86,
+  "pc": 4.45,
+  "petrol": 333.01
+ },
+ "6 June 2026": {
+  "date": "6 June 2026",
+  "dc": 0.0,
+  "diesel": 380.78,
+  "pc": -4.0,
+  "petrol": 377.78
+ },
+ "6 November 2026": {
+  "date": "6 November 2026",
+  "dc": -5.56,
+  "diesel": 382.25,
+  "pc": -9.41,
+  "petrol": 352.59
+ },
+ "6 October 2026": {
+  "date": "6 October 2026",
+  "dc": -1.88,
+  "diesel": 397.76,
+  "pc": 0.88,
+  "petrol": 393.64
+ },
+ "7 August 2026": {
+  "date": "7 August 2026",
+  "dc": -1.5,
+  "diesel": 382.36,
+  "pc": -3.19,
+  "petrol": 329.82
+ },
+ "7 March 2026": {
+  "date": "7 March 2026",
+  "dc": 55.0,
+  "diesel": 335.86,
+  "pc": 55.0,
+  "petrol": 321.17
+ },
+ "7 November 2026": {
+  "date": "7 November 2026",
+  "dc": -4.25,
+  "diesel": 378.0,
+  "pc": -6.59,
+  "petrol": 346.0
+ },
+ "7 October 2026": {
+  "date": "7 October 2026",
+  "dc": -1.91,
+  "diesel": 395.85,
+  "pc": 1.19,
+  "petrol": 394.83
+ },
+ "8 August 2026": {
+  "date": "8 August 2026",
+  "dc": -1.5,
+  "diesel": 380.86,
+  "pc": -2.2,
+  "petrol": 327.62
+ },
+ "8 October 2026": {
+  "date": "8 October 2026",
+  "dc": -0.91,
+  "diesel": 394.94,
+  "pc": 1.82,
+  "petrol": 396.65
+ },
+ "8 September 2026": {
+  "date": "8 September 2026",
+  "dc": 3.72,
+  "diesel": 381.77,
+  "pc": 12.9,
+  "petrol": 358.77
+ },
+ "9 May 2026": {
+  "date": "9 May 2026",
+  "dc": 15.0,
+  "diesel": 414.58,
+  "pc": 14.92,
+  "petrol": 414.78
+ },
+ "9 October 2026": {
+  "date": "9 October 2026",
+  "dc": 0.78,
+  "diesel": 395.72,
+  "pc": 2.31,
+  "petrol": 398.96
+ },
+ "9 September 2026": {
+  "date": "9 September 2026",
+  "dc": 4.18,
+  "diesel": 385.95,
+  "pc": 5.58,
+  "petrol": 364.35
+ }
 }
