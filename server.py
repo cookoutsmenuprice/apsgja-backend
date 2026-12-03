@@ -5,6 +5,18 @@ Port 8003 (8000 = Video Downloader, 8001 = voice backend, 8002 = gas/wasa).
 
 v8 (2026-12-01) — DAILY HISTORY. Nabeel: "jis din mai file open na kro us din ka rate he ni lagy ga" — the file only opened on some days, and _cache holds one day only, so a rate the backend saw on a day the file never opened was lost. Now the backend keeps every day it has seen (_history, seeded from history_seed.json, saved to history.json) and merges it with Investify's `recent` table (last 30 days, with Karachi High/Low + dollar + spot) in _merged_history(); the backend's own record wins on a conflict (e.g. silver 28 Nov: ARY 4851, Investify 4850). GET /history returns the merged list, and /rates now carries the same list as `history`, so the file backfills any missed day under its own date the next time it opens. The backend already re-scrapes every 5 min via the /health UptimeRobot ping, so no day is missed while it is up.
 
+v9 (2026-12-03) — FUEL. The Tax Calculator's new Petrol & Diesel tool
+must look like Investify's "Petrol Price in Pakistan Today" page and
+update live every day. The file cannot fetch Investify or OGRA itself
+(neither site sends Access-Control-Allow-Origin, verified 2026-12-03),
+so the backend scrapes investify.pk/petrol-price-in-pakistan's five
+server-rendered tables (all fuels, history, month-by-month, OGRA full
+calculation, full tank) and serves them as GET /fuel. The breakdown is
+derived from the OGRA calculation (import cost = total minus the other
+lines, so it always sums). Fuel history is kept the same way as gold
+(v8): fuel_history.json + fuel_history_seed.json, backend record wins.
+The 5-min /health ping drives the fuel scrape too.
+
 v7 (2026-11-28) — FOUR APSGJA sources, first-published-wins. Nabeel:
 "Dunya, ARY, UrduPoint aur Investify — ye 4 APSGJA ka same rate bataty
 hain, to in 4 mai sy jo pehly rate published kary ga uska rate pick kar
@@ -176,6 +188,18 @@ ENDPOINTS
                     On scrape failure with a cached rate: same shape with
                     "stale": true (and/or "karachi_stale": true). With no
                     rate at all: {"ok": false, ...}
+  GET  /fuel    -> {"ok": true, "petrol": 312.0, "diesel": 340.0,
+                    "kerosene": 257.67, "ldo": 207.27, "hobc": 399.0,
+                    "lpg_kg": 294.08, "lpg_cyl": 3470.0, "jet": 269.5,
+                    "date": "3 December 2026", "fetched_at": ...,
+                    "calc": {...20 OGRA lines...},
+                    "breakdown": {"import": 197.25, "customs": 19.65,
+                    "ifem": 8.96, "omc": 7.87, "dealer": 9.98,
+                    "pl": 63.29, "csl": 5.0, "taxes": 87.94},
+                    "stats": {"highest": {"price": 458.41,
+                    "date": "3 April 2026"}, "lowest": {"price": 253.17,
+                    "date": "1 January 2026"}, "revisions": 94},
+                    "history": [{date, petrol, pc, diesel, dc}...]}
   GET  /        -> tiny status page
 """
 import json
@@ -208,6 +232,22 @@ URDU_HOME = "https://www.urdupoint.com/"
 URDU_BUSINESS = "https://www.urdupoint.com/en/business/"
 INVESTIFY_URL = "https://www.investify.pk/gold-rate-in-pakistan"
 GOLD_PK_URL = "https://gold.pk/"
+INVESTIFY_FUEL_URL = "https://www.investify.pk/petrol-price-in-pakistan"
+FUEL_CACHE_FILE = HERE / "fuel_cache.json"
+FUEL_HISTORY_FILE = HERE / "fuel_history.json"
+FUEL_HISTORY_SEED_FILE = HERE / "fuel_history_seed.json"
+# Fuel price sanity ranges (Rs per litre, LPG cylinder per cylinder).
+FUEL_RANGES = {"petrol": (100, 600), "diesel": (100, 700),
+               "kerosene": (50, 500), "ldo": (50, 500),
+               "hobc": (100, 800), "lpg_kg": (50, 600),
+               "lpg_cyl": (500, 10000), "jet": (50, 600)}
+FUEL_TANKS = [  # (vehicle, tank litres, diesel?)
+    ("Honda CD 70", 8.5, False), ("Honda CG 125", 9.2, False),
+    ("Suzuki Alto", 27, False), ("Suzuki Cultus", 35, False),
+    ("Honda City", 40, False), ("Toyota Yaris", 42, False),
+    ("Honda Civic", 47, False), ("Toyota Corolla", 50, False),
+    ("Toyota Hilux (diesel)", 80, True),
+    ("Toyota Fortuner (diesel)", 80, True)]
 GOLD_MIN, GOLD_MAX = 200_000, 600_000
 SILVER_MIN, SILVER_MAX = 2_000, 10_000
 KARACHI_MIN, KARACHI_MAX = 200_000, 600_000
@@ -249,6 +289,29 @@ for _hf in (HISTORY_FILE, HISTORY_SEED_FILE):
         pass
 # Investify `recent` rows, stashed by _scrape_investify during a refresh.
 _recent_cache = {"ts": 0, "rows": []}
+
+# v9: fuel — current OGRA rates + history, same shape as the gold cache.
+_fuel_cache = {"petrol": None, "diesel": None, "kerosene": None,
+               "ldo": None, "hobc": None, "lpg_kg": None,
+               "lpg_cyl": None, "jet": None, "date": None,
+               "fetched_at": None, "stale": True,
+               "source": None, "calc": None, "breakdown": None,
+               "stats": None}
+if FUEL_CACHE_FILE.exists():
+    try:
+        _fuel_cache.update(json.loads(
+            FUEL_CACHE_FILE.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+# v9: fuel history — keyed by the effective date ("3 December 2026").
+_fuel_history = {}
+for _ff in (FUEL_HISTORY_FILE, FUEL_HISTORY_SEED_FILE):
+    try:
+        if _ff.exists():
+            _fuel_history.update(json.loads(_ff.read_text(encoding="utf-8")))
+            break
+    except Exception:
+        pass
 
 
 def _today_long():
@@ -844,6 +907,227 @@ def _merged_history():
     return out[:30]
 
 
+
+
+def _fuel_num(txt):
+    """A price/change number out of a table cell ('Rs 312.00 /litre',
+    '▲ +2.00', '• 0.00', '▼ -15.55', 'Rs 3,470 /cylinder')."""
+    if txt is None:
+        return None
+    m = re.search(r"([+-]?\d[\d,]*(?:\.\d+)?)", str(txt).replace(",", ""))
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace(",", ""))
+    except Exception:
+        return None
+
+
+def _fuel_date(short):
+    """'03/12/2026' -> '3 December 2026'; None when unparseable."""
+    try:
+        d = datetime.strptime(str(short).strip(), "%d/%m/%Y")
+        return f"{d.day} {d.strftime('%B')} {d.year}"
+    except Exception:
+        return None
+
+
+def _scrape_fuel():
+    """Investify's petrol page: all fuels, history, OGRA calculation.
+
+    The five tables are server-rendered, so plain BeautifulSoup works.
+    Tables are found by their header row, never by position (the page
+    gains/loses sections). Every value is range-checked; a row that
+    fails is skipped, never invented. Returns the fuel dict or None.
+    """
+    html = _fetch(INVESTIFY_FUEL_URL)
+    soup = BeautifulSoup(html, "html.parser")
+    tables = {}
+    for t in soup.find_all("table"):
+        heads = [c.get_text(" ", strip=True)
+                 for c in t.find("tr").find_all(["th", "td"])]
+        if heads[:2] == ["Fuel", "Price"]:
+            tables["fuels"] = t
+        elif heads[:2] == ["Effective", "Petrol"]:
+            tables["history"] = t
+        elif heads[:2] == ["Component", "Value"]:
+            tables["calc"] = t
+    if "fuels" not in tables or "history" not in tables:
+        raise RuntimeError("fuel tables not found on Investify page")
+    fuels = {}
+    want = [("Petrol (Motor Spirit)", "petrol"),
+            ("High speed diesel", "diesel"),
+            ("Kerosene oil", "kerosene"),
+            ("Light diesel oil", "ldo"),
+            ("High octane", "hobc"),
+            ("LPG, per kg", "lpg_kg"),
+            ("LPG, 11.8 kg", "lpg_cyl"),
+            ("Jet fuel", "jet")]
+    for row in tables["fuels"].find_all("tr")[1:]:
+        cells = [c.get_text(" ", strip=True)
+                 for c in row.find_all(["th", "td"])]
+        if len(cells) < 5:
+            continue
+        key = next((k for p, k in want if cells[0].startswith(p)), None)
+        if key is None:
+            continue
+        price = _fuel_num(cells[1])
+        lo, hi = FUEL_RANGES[key]
+        if price is None or not (lo <= price <= hi):
+            continue
+        fuels[key] = {"price": price, "change": _fuel_num(cells[2]),
+                      "prev": _fuel_num(cells[3]),
+                      "since": _fuel_date(cells[4])}
+    if "petrol" not in fuels or "diesel" not in fuels:
+        raise RuntimeError("petrol/diesel missing from fuel table")
+    history = []
+    for row in tables["history"].find_all("tr")[1:]:
+        cells = [c.get_text(" ", strip=True)
+                 for c in row.find_all(["th", "td"])]
+        if len(cells) < 5:
+            continue
+        day = _fuel_date(cells[0])
+        p = _fuel_num(cells[1])
+        d = _fuel_num(cells[3])
+        if not day or p is None or not (100 <= p <= 600):
+            continue
+        if d is not None and not (100 <= d <= 700):
+            d = None
+        history.append({"date": day, "petrol": p,
+                        "pc": _fuel_num(cells[2]),
+                        "diesel": d, "dc": _fuel_num(cells[4])})
+    if not history:
+        raise RuntimeError("fuel history table empty")
+    calc = {}
+    if "calc" in tables:
+        want_c = [("Platts average", "platts"),
+                  ("Premium including freight", "premium"),
+                  ("Cost and freight US$", "cf_usd"),
+                  ("SBP exchange rate", "sbp"),
+                  ("Cost and freight in rupees", "cf_rs"),
+                  ("Incidentals", "incidentals"),
+                  ("Ocean loss", "ocean"),
+                  ("Cost at Karachi port", "port"),
+                  ("Exchange rate adjustment", "exch"),
+                  ("Customs duty", "customs"),
+                  ("Ex-refinery", "exref"),
+                  ("Inland freight", "ifem"),
+                  ("Oil marketing company margin", "omc"),
+                  ("Dealer margin", "dealer"),
+                  ("Price before levies", "before_levies"),
+                  ("Petroleum levy Rs", "pl"),
+                  ("of which through refineries", "pl_ref"),
+                  ("of which in the price", "pl_price"),
+                  ("Climate support levy", "csl"),
+                  ("Total price per litre", "total")]
+        for row in tables["calc"].find_all("tr")[1:]:
+            cells = [c.get_text(" ", strip=True)
+                     for c in row.find_all(["th", "td"])]
+            if len(cells) < 2:
+                continue
+            key = next((k for p, k in want_c
+                        if cells[0].startswith(p)), None)
+            if key is not None:
+                calc[key] = _fuel_num(cells[1])
+    breakdown = None
+    if calc.get("total") and calc.get("customs") is not None \
+            and calc.get("pl_price") is not None:
+        total = calc["total"]
+        imp = round(total - (calc.get("customs", 0)
+                             + calc.get("ifem", 0) + calc.get("omc", 0)
+                             + calc.get("dealer", 0)
+                             + calc.get("pl_price", 0)
+                             + calc.get("csl", 0)), 2)
+        taxes = round(calc.get("customs", 0) + calc.get("pl_price", 0)
+                      + calc.get("csl", 0), 2)
+        breakdown = {"import": imp, "customs": calc.get("customs"),
+                     "ifem": calc.get("ifem"), "omc": calc.get("omc"),
+                     "dealer": calc.get("dealer"),
+                     "pl": calc.get("pl_price"), "csl": calc.get("csl"),
+                     "taxes": taxes,
+                     "pct": {k: round(v / total * 100, 1)
+                             for k, v in
+                             (("import", imp),
+                              ("customs", calc.get("customs", 0)),
+                              ("ifem", calc.get("ifem", 0)),
+                              ("omc", calc.get("omc", 0)),
+                              ("dealer", calc.get("dealer", 0)),
+                              ("pl", calc.get("pl_price", 0)),
+                              ("csl", calc.get("csl", 0)))}}
+    stats = None
+    try:
+        text = soup.get_text(" ", strip=True)
+        hm = re.search(r"Highest petrol price\s*Rs\s*([\d,]+\.\d+)\s*on\s*"
+                       r"([A-Za-z]+ \d{1,2}, \d{4})", text)
+        lm = re.search(r"Lowest petrol price\s*Rs\s*([\d,]+\.\d+)\s*on\s*"
+                       r"([A-Za-z]+ \d{1,2}, \d{4})", text)
+        rm = re.search(r"Revisions since daily pricing\s*(\d+)", text)
+        if hm or lm or rm:
+            stats = {"highest": ({"price": float(hm.group(1)
+                                                 .replace(",", "")),
+                                  "date": hm.group(2)} if hm else None),
+                     "lowest": ({"price": float(lm.group(1)
+                                                .replace(",", "")),
+                                 "date": lm.group(2)} if lm else None),
+                     "revisions": int(rm.group(1)) if rm else None}
+    except Exception:
+        stats = None
+    return {"fuels": fuels, "history": history,
+            "calc": calc or None, "breakdown": breakdown,
+            "stats": stats, "date": history[0]["date"]}
+
+
+def _record_fuel_history(rows):
+    """Merge scraped history rows into _fuel_history (fuel_history.json).
+
+    Keyed by effective date; a row is only added/updated when it
+    changes. The backend's own record wins on a later merge.
+    """
+    try:
+        changed = False
+        for r in rows or []:
+            day = r.get("date")
+            if not day:
+                continue
+            rec = {"date": day, "petrol": r.get("petrol"),
+                   "pc": r.get("pc"), "diesel": r.get("diesel"),
+                   "dc": r.get("dc")}
+            if rec != _fuel_history.get(day):
+                _fuel_history[day] = rec
+                changed = True
+        if changed:
+            FUEL_HISTORY_FILE.write_text(
+                json.dumps(_fuel_history, indent=2, sort_keys=True),
+                encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _merged_fuel_history():
+    """Fuel history, newest first, at most 30 days.
+
+    Scraped table is the base; the backend's own record (seed + days
+    it saw itself) overlays and wins on a conflict.
+    """
+    merged = {}
+    try:
+        for r in (_fuel_cache.get("_rows") or []):
+            merged[r["date"]] = dict(r)
+    except Exception:
+        pass
+    for day, rec in _fuel_history.items():
+        merged[day] = dict(rec)
+    out = [e for e in merged.values() if e.get("petrol") is not None]
+
+    def _key(e):
+        try:
+            return datetime.strptime(e["date"], "%d %B %Y")
+        except Exception:
+            return datetime.min
+    out.sort(key=_key, reverse=True)
+    return out[:30]
+
+
 def _refresh(force=False):
     with _lock:
         last = _cache.get("fetched_at")
@@ -916,6 +1200,41 @@ def _refresh(force=False):
             _cache.update(upd)
             print(f"[rates] Karachi {kr} (updated {kr_upd} {kr_date or ''})".strip())
         _record_history(gold_win, silver_win)  # v8: keep the day for /history
+        # v9: fuel — independent of gold/Karachi; a failed scrape never
+        # blocks the rest, and the last good fuel rate stays served.
+        try:
+            fr = _scrape_fuel()
+        except Exception as e:
+            print(f"[rates] fuel scrape failed: {e}")
+            _fuel_cache["stale"] = True
+        else:
+            now_f = datetime.now(PKT)
+            fu = fr["fuels"]
+            _fuel_cache.update({
+                "petrol": fu["petrol"]["price"],
+                "diesel": fu["diesel"]["price"],
+                "kerosene": fu.get("kerosene", {}).get("price"),
+                "ldo": fu.get("ldo", {}).get("price"),
+                "hobc": fu.get("hobc", {}).get("price"),
+                "lpg_kg": fu.get("lpg_kg", {}).get("price"),
+                "lpg_cyl": fu.get("lpg_cyl", {}).get("price"),
+                "jet": fu.get("jet", {}).get("price"),
+                "date": fr["date"], "fetched_at": now_f.isoformat(),
+                "stale": False,
+                "source": "Investify (OGRA): " + INVESTIFY_FUEL_URL,
+                "fuels": fu,
+                "calc": fr["calc"], "breakdown": fr["breakdown"],
+                "stats": fr["stats"], "_rows": fr["history"]})
+            _record_fuel_history(fr["history"])
+            try:
+                FUEL_CACHE_FILE.write_text(
+                    json.dumps({k: v for k, v in _fuel_cache.items()
+                                if k != "_rows"}, indent=2),
+                    encoding="utf-8")
+            except Exception:
+                pass
+            print(f"[rates] fuel {fr['date']}: petrol "
+                  f"{_fuel_cache['petrol']} diesel {_fuel_cache['diesel']}")
         try:
             CACHE_FILE.write_text(json.dumps(_cache, indent=2),
                                   encoding="utf-8")
@@ -974,6 +1293,35 @@ def history():
     return {"ok": True, "history": _merged_history()}
 
 
+@app.get("/fuel")
+def fuel():
+    # v9: daily OGRA fuel rates + OGRA calculation + history, scraped
+    # from Investify's petrol page. The file calls this on open (and
+    # caches same-day); until the first successful scrape it serves
+    # the last good rates with stale=true.
+    _refresh()
+    c = _fuel_cache
+    if c.get("petrol") is None:
+        return JSONResponse({"ok": False,
+                             "error": "no fuel rate available yet, "
+                             "scrape failed"}, status_code=502)
+    out = {"ok": True,
+           "petrol": c.get("petrol"), "diesel": c.get("diesel"),
+           "kerosene": c.get("kerosene"), "ldo": c.get("ldo"),
+           "hobc": c.get("hobc"), "lpg_kg": c.get("lpg_kg"),
+           "lpg_cyl": c.get("lpg_cyl"), "jet": c.get("jet"),
+           "date": c.get("date"), "fetched_at": c.get("fetched_at"),
+           "stale": bool(c.get("stale")),
+           "source": c.get("source"),
+           "fuels": c.get("fuels"),
+           "calc": c.get("calc"), "breakdown": c.get("breakdown"),
+           "stats": c.get("stats"),
+           "full_tank": [{"vehicle": v, "tank": t, "diesel": d}
+                         for v, t, d in FUEL_TANKS],
+           "history": _merged_fuel_history()}
+    return out
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
     _refresh()
@@ -989,5 +1337,9 @@ def index():
             f"Updated: {c.get('karachi_updated') or '—'}"
             f"{' (stale — showing last good rate)' if c.get('karachi_stale') else ''}<br>"
             f"Source: {c.get('karachi_source') or '—'}</p>"
-            f"<p>JSON: <a href='/rates'>/rates</a> &nbsp; History: <a href='/history'>/history</a> &nbsp; Health: <a href='/health'>/health</a></p>")
+            f"<p>Petrol per litre (OGRA): <b>{_fuel_cache.get('petrol') or '—'}</b><br>"
+            f"Diesel per litre: <b>{_fuel_cache.get('diesel') or '—'}</b><br>"
+            f"Fuel date: {_fuel_cache.get('date') or '—'}"
+            f"{' (stale — showing last good rate)' if _fuel_cache.get('stale') else ''}</p>"
+            f"<p>JSON: <a href='/rates'>/rates</a> &nbsp; History: <a href='/history'>/history</a> &nbsp; Fuel: <a href='/fuel'>/fuel</a> &nbsp; Health: <a href='/health'>/health</a></p>")
     return body
