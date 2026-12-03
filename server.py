@@ -296,7 +296,7 @@ _fuel_cache = {"petrol": None, "diesel": None, "kerosene": None,
                "lpg_cyl": None, "jet": None, "date": None,
                "fetched_at": None, "stale": True,
                "source": None, "calc": None, "breakdown": None,
-               "stats": None}
+               "stats": None, "ogra_doc": None}
 if FUEL_CACHE_FILE.exists():
     try:
         _fuel_cache.update(json.loads(
@@ -947,6 +947,20 @@ def _scrape_fuel():
     """
     html = _fetch(INVESTIFY_FUEL_URL)
     soup = BeautifulSoup(html, "html.parser")
+    # v11: OGRA's own price-publication document — Investify links it as
+    # "Open the OGRA document" (e.g. /download/18844 for 3 Dec 2026).
+    # The download ID changes with every publication, so the file links
+    # the live value from /fuel instead of a hard-coded one.
+    ogra_doc = None
+    try:
+        for _a in soup.find_all("a", href=True):
+            if "Open the OGRA document" in _a.get_text(" ", strip=True) \
+                    and _a["href"].startswith(
+                        "https://www.ogra.org.pk/download/"):
+                ogra_doc = _a["href"]
+                break
+    except Exception:
+        ogra_doc = None
     tables = {}
     for t in soup.find_all("table"):
         heads = [c.get_text(" ", strip=True)
@@ -1077,9 +1091,12 @@ def _scrape_fuel():
                      "revisions": int(rm.group(1)) if rm else None}
     except Exception:
         stats = None
-    return {"fuels": fuels, "history": history,
+    _out = {"fuels": fuels, "history": history,
             "calc": calc or None, "breakdown": breakdown,
             "stats": stats, "date": history[0]["date"]}
+    if ogra_doc:
+        _out["ogra_doc"] = ogra_doc
+    return _out
 
 
 def _record_fuel_history(rows):
@@ -1231,6 +1248,8 @@ def _refresh(force=False):
                 "fuels": fu,
                 "calc": fr["calc"], "breakdown": fr["breakdown"],
                 "stats": fr["stats"], "_rows": fr["history"]})
+            if fr.get("ogra_doc"):
+                _fuel_cache["ogra_doc"] = fr["ogra_doc"]
             _record_fuel_history(fr["history"])
             try:
                 FUEL_CACHE_FILE.write_text(
@@ -1319,6 +1338,7 @@ def fuel():
            "date": c.get("date"), "fetched_at": c.get("fetched_at"),
            "stale": bool(c.get("stale")),
            "source": c.get("source"),
+           "ogra_doc": c.get("ogra_doc"),
            "fuels": c.get("fuels"),
            "calc": c.get("calc"), "breakdown": c.get("breakdown"),
            "stats": c.get("stats"),
