@@ -49,6 +49,18 @@ applyApsgjaRates that skips a gold value within 1% of the current
 tola's 10-gram price. The fossil cache file in the repo is now harmless
 but may be deleted as cleanup; the guard makes it a no-op either way.
 
+v14 (2026-12-05) — v13's guard BROKE /rates (HTTP 500). The guard used
+_cache.pop() to drop the fossil keys, but /rates reads them by name
+(_cache["gold24"], ["silver"], ["date"], ["source"]) — a popped key
+raises KeyError, so /rates 500'd on every call while /health, /fuel,
+/history and / all stayed 200. The v13 deploy WAS live (homepage showed
+Gold —, Karachi 403,000) and the guard HAD cleared the fossil; only the
+rates endpoint was dead. Fix: the guard now sets the keys to None
+instead of popping them, so /rates returns gold24:null until the next
+win. The file handles a null/failed fetch by showing its snapshot, so
+v139 still showed the right 387,436 while /rates was down — but live
+updates only resume once v14 is deployed.
+
 v7 (2026-11-28) — FOUR APSGJA sources, first-published-wins. Nabeel:
 "Dunya, ARY, UrduPoint aur Investify — ye 4 APSGJA ka same rate bataty
 hain, to in 4 mai sy jo pehly rate published kary ga uska rate pick kar
@@ -338,10 +350,13 @@ try:
     if _hist_dates and _cd:
         _cdt = datetime.strptime(_cd, "%d %B %Y")
         if _cdt < max(_hist_dates):
+            # v14: set to None, do NOT pop — /rates reads these keys by
+            # name (_cache["gold24"] etc.), and popping them made /rates
+            # 500 (KeyError) on the v13 deploy. The keys must stay present.
             for _k in ("gold24", "silver", "date", "source",
                        "gold_updated_at", "gold_published_at",
                        "silver_source", "silver_published_at"):
-                _cache.pop(_k, None)
+                _cache[_k] = None
             _cache["stale"] = True
             _cache["silver_stale"] = True
             print("[rates] v13: dropped fossil cache "
