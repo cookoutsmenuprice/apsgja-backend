@@ -33,6 +33,22 @@ just overwrote it with the bad backend value. After redeploy the next
 refresh re-scrapes Dunya, records 4 Dec = 387,436 (overwriting the bad
 history row), and the file shows the right rate on its next open.
 
+v13 (2026-12-05) — FOSSIL HEADLINE + the v12 note above was half wrong.
+After the v12 redeploy the live /rates headline sat on 28 Nov (gold
+387,836) all morning: rates_cache.json is committed in the repo in its
+28 Nov state, a redeploy reloads it, and no 5 Dec rate exists yet to
+overwrite it (only today's rates can win). And the file kept showing
+332,163 anyway, because the bad value had been cached in the browser
+as today's rate (same-day cache) and the file applies the cache when
+the live fetch is rejected as stale. Fixes: (1) startup guard — if the
+loaded cache is older than the newest recorded history day, drop its
+gold/silver (file falls back to its snapshot; merged history still
+serves the right days). (2) The file got its own v138: cache key bumped
+(V1 -> V2, killing the poisoned cache) + a 10-gram guard in
+applyApsgjaRates that skips a gold value within 1% of the current
+tola's 10-gram price. The fossil cache file in the repo is now harmless
+but may be deleted as cleanup; the guard makes it a no-op either way.
+
 v7 (2026-11-28) — FOUR APSGJA sources, first-published-wins. Nabeel:
 "Dunya, ARY, UrduPoint aur Investify — ye 4 APSGJA ka same rate bataty
 hain, to in 4 mai sy jo pehly rate published kary ga uska rate pick kar
@@ -303,6 +319,36 @@ for _hf in (HISTORY_FILE, HISTORY_SEED_FILE):
             break
     except Exception:
         pass
+# v13: never serve a fossil headline. rates_cache.json is committed in the
+# repo (28 Nov 2026 state: gold 387,836) and a redeploy reloads it, so a
+# fresh container serves a days-old rate until that day's announcement
+# wins — on 5 Dec 2026 the headline sat on 28 Nov all morning after the
+# v12 redeploy. If the loaded cache is older than the newest recorded
+# history day, drop its gold/silver: the file then falls back to its
+# snapshot (and the merged history still serves the right days), and the
+# next win repopulates the cache.
+try:
+    _hist_dates = []
+    for _d in _history:
+        try:
+            _hist_dates.append(datetime.strptime(_d, "%d %B %Y"))
+        except Exception:
+            pass
+    _cd = _cache.get("date")
+    if _hist_dates and _cd:
+        _cdt = datetime.strptime(_cd, "%d %B %Y")
+        if _cdt < max(_hist_dates):
+            for _k in ("gold24", "silver", "date", "source",
+                       "gold_updated_at", "gold_published_at",
+                       "silver_source", "silver_published_at"):
+                _cache.pop(_k, None)
+            _cache["stale"] = True
+            _cache["silver_stale"] = True
+            print("[rates] v13: dropped fossil cache "
+                  f"(was {_cd}, history newest "
+                  f"{max(_hist_dates).strftime('%d %B %Y')})")
+except Exception:
+    pass
 # Investify `recent` rows, stashed by _scrape_investify during a refresh.
 _recent_cache = {"ts": 0, "rows": []}
 
