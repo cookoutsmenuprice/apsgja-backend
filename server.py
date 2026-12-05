@@ -17,6 +17,22 @@ lines, so it always sums). Fuel history is kept the same way as gold
 (v8): fuel_history.json + fuel_history_seed.json, backend record wins.
 The 5-min /health ping drives the fuel scrape too.
 
+v12 (2026-12-05) — 10-GRAM BUG FIX. On 4 Dec 2026 the backend served
+gold24=332,163 (the 10-gram price) as the per-tola rate, so the file
+showed 1 Tola = PKR 332,163 and every unit card + the day change
+(15.16% instead of 1.05%) went wrong with it. Cause: Dunya's article
+summary ("10-gram gold ... to settle at Rs332,163") has no trailing
+period in the extracted page text, so it merged with the body sentence
+("per-tola rate declining by Rs4,100") and _rates_from_text took the
+first "at Rs" match — the 10-gram price. Fix: in _metal_rate a candidate
+number is skipped when a "10-gram"/"10 gram" mention sits after the last
+"per tola" mention before it. Verified against the real 4 Dec article
+text (gold 387,436, silver 4,821) + 5 synthetic cases. No file change
+needed: v137's snapshot (387,436) was always correct; the live fetch
+just overwrote it with the bad backend value. After redeploy the next
+refresh re-scrapes Dunya, records 4 Dec = 387,436 (overwriting the bad
+history row), and the file shows the right rate on its next open.
+
 v7 (2026-11-28) — FOUR APSGJA sources, first-published-wins. Nabeel:
 "Dunya, ARY, UrduPoint aur Investify — ye 4 APSGJA ka same rate bataty
 hain, to in 4 mai sy jo pehly rate published kary ga uska rate pick kar
@@ -429,7 +445,12 @@ def _rates_from_text(text):
     marker ("to Rs", "at Rs", "down to Rs", "settled at Rs", ...).
     Change amounts ("rose by Rs4,700", "increased by Rs7,800") never
     match, because they follow "by", not "to"/"at". The 10-gram price
-    never matches, because its sentence says "10 grams", not per tola.
+    is skipped by the guard in _metal_rate (v12): a candidate number is
+    rejected when a "10-gram" mention sits after the last "per tola"
+    mention before it. The old assumption that the 10-gram price lives
+    in its own sentence broke on 4 Dec 2026, when Dunya's summary line
+    merged with the body sentence and the first "at Rs" match was the
+    10-gram price (Rs332,163 served as the tola rate).
     If a metal has no such sentence (e.g. the 23 Nov 2026 article has
     no silver sentence at all), that metal returns None and the scrape
     fails cleanly instead of inventing a price.
@@ -448,6 +469,23 @@ def _rates_from_text(text):
             if "per tola" not in low and "per-tola" not in low:
                 continue
             for m in re.finditer(r"(?:to|at)\s+Rs\.?\s?([\d,]{3,})", sent):
+                # v12: the 10-gram price must never win. Dunya's 4 Dec 2026
+                # article puts its summary ("10-gram gold ... to settle
+                # at Rs332,163") in the same extracted sentence as the
+                # body ("per-tola rate declining by Rs4,100"), because the
+                # summary has no trailing period in the page text, so the
+                # first "at Rs" match is the 10-gram price. Skip a
+                # candidate when a "10-gram"/"10 gram" mention sits after
+                # the last "per tola" mention before it: the number then
+                # belongs to the 10-gram price, not the per-tola price.
+                before = low[:m.start()]
+                last_tola = max(before.rfind("per tola"),
+                                before.rfind("per-tola"))
+                last_10g = max(before.rfind("10-gram"),
+                               before.rfind("10 gram"),
+                               before.rfind("10g"))
+                if last_10g >= 0 and last_10g > last_tola:
+                    continue
                 val = _num(m.group(1))
                 if val is not None and lo <= val <= hi:
                     return val
